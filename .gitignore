@@ -1,0 +1,20 @@
+# Pre-compressed deployment artifacts
+*.gz
+
+# Large exported PDFs & raw archives (Markdown sources live under docs/handbooks-v3/)
+*.pdf
+*.zip
+
+# Local env, secrets & tooling
+.env
+.env.*
+node_modules/
+_archive/
+scratch/
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.tmp

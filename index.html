@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-tint="pastel">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="安徽公考备考：行测×申论考情分析、系统模块讲义、时政与法规精编、高危避坑指南、学习计划打卡与 2024–2026 安徽省考/事业单位联考选岗决策台。" />
+  <title>安徽公考备考</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+  <meta name="theme-color" content="#FFFFFF" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="安徽公考" />
+  <link rel="stylesheet" href="./assets/redesign.css?v=24.2" />
+</head>
+<body>
+  <svg id="globalSvgDefs" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none" aria-hidden="true">
+    <defs>
+      <linearGradient id="lgBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#38BDF8" />
+        <stop offset="100%" stop-color="#2563EB" />
+      </linearGradient>
+      <linearGradient id="lgEmerald" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#34D399" />
+        <stop offset="100%" stop-color="#059669" />
+      </linearGradient>
+      <linearGradient id="lgAmber" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#FBBF24" />
+        <stop offset="100%" stop-color="#D97706" />
+      </linearGradient>
+      <linearGradient id="lgViolet" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#A78BFA" />
+        <stop offset="100%" stop-color="#7C3AED" />
+      </linearGradient>
+      <linearGradient id="lgRose" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#FB7185" />
+        <stop offset="100%" stop-color="#E11D48" />
+      </linearGradient>
+      <linearGradient id="waterGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.72" />
+        <stop offset="100%" stop-color="#0284C7" stop-opacity="0.92" />
+      </linearGradient>
+      <filter id="softGlow" x="-25%" y="-25%" width="150%" height="150%">
+        <feGaussianBlur stdDeviation="2.4" result="blur" />
+        <feMerge>
+          <feMergeNode in="blur" />
+          <feMergeNode in="SourceGraphic" />
+        </feMerge>
+      </filter>
+    </defs>
+  </svg>
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="brand-wrap">
+        <button class="icon-btn mobile-menu-btn" id="btnToggleDrawer" type="button" aria-label="打开模块目录" title="模块目录">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <a href="#lectures" class="brand" id="brandLink">
+          <span class="brand-dot"></span>
+          <span class="brand-text">安徽公考备考</span>
+        </a>
+      </div>
+
+      <nav class="primary-nav" id="primaryNav" aria-label="主导航">
+        <span class="nav-glass-pill" id="navGlassPill" aria-hidden="true"></span>
+        <button class="nav-tab" data-view="situation" type="button">考情分析</button>
+        <button class="nav-tab active" data-view="lectures" type="button">模块讲义</button>
+        <button class="nav-tab" data-view="pitfalls" type="button">避坑指南</button>
+        <button class="nav-tab" data-view="xuangang" type="button">选岗</button>
+        <button class="nav-tab" data-view="plan" type="button">计划打卡</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <div class="subject-switch" role="group" aria-label="科目切换">
+          <button class="seg-btn active" data-subject="xingce" type="button">行测</button>
+          <button class="seg-btn" data-subject="shenlun" type="button">申论</button>
+        </div>
+
+        <button class="search-trigger" id="btnOpenSearch" type="button" title="全局检索 (Ctrl+K)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span class="search-label">全站检索</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+
+        <button class="auth-trigger" id="btnOpenAuth" type="button" aria-label="账号与云同步" title="账号登录与云同步">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+          <span class="auth-label" id="authTriggerLabel">登录</span>
+          <span class="sync-dot" id="authSyncDot" aria-hidden="true"></span>
+        </button>
+
+        <button class="icon-btn" id="btnTintToggle" type="button" aria-label="切换分区柔色/素白" title="切换分区柔色/素白">
+          <span class="tint-swatch" id="tintSwatch"></span>
+        </button>
+
+        <button class="icon-btn" id="btnThemeToggle" type="button" aria-label="切换深浅色模式" title="切换纯白/夜间模式">
+          <span id="themeIcon">◐</span>
+        </button>
+      </div>
+    </div>
+    <div class="reading-progress-track" aria-hidden="true"><div class="reading-progress-fill" id="readingProgressFill"></div></div>
+  </header>
+
+  <main class="app-shell" id="appRoot">
+    <!-- Rendered cleanly by assets/app.js -->
+  </main>
+
+  <!-- Mobile Bottom Dock (iOS Liquid Glass + Solid SF Icons + Sliding Pill) -->
+  <nav class="mobile-dock" id="mobileDock" aria-label="移动端快捷导航">
+    <span class="dock-glass-pill" id="dockGlassPill" aria-hidden="true"></span>
+    <button class="dock-btn" data-view="situation" type="button">
+      <svg class="dock-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <rect x="3" y="3" width="8.2" height="8.2" rx="2.6"/>
+        <rect x="12.8" y="3" width="8.2" height="8.2" rx="2.6"/>
+        <rect x="3" y="12.8" width="8.2" height="8.2" rx="2.6"/>
+        <rect x="12.8" y="12.8" width="8.2" height="8.2" rx="2.6"/>
+      </svg>
+      <span>考情</span>
+    </button>
+    <button class="dock-btn active" data-view="lectures" type="button">
+      <svg class="dock-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M6.8 2.5h6.55a2.4 2.4 0 0 1 1.7.7l3.75 3.75a2.4 2.4 0 0 1 .7 1.7V18.8A2.7 2.7 0 0 1 16.8 21.5h-10A2.7 2.7 0 0 1 4.1 18.8V5.2A2.7 2.7 0 0 1 6.8 2.5Zm6.6 2.1v2.9c0 .77.63 1.4 1.4 1.4h2.9l-4.3-4.3ZM8 12.2a1 1 0 0 1 1-1h6a1 1 0 1 1 0 2H9a1 1 0 0 1-1-1Zm0 4a1 1 0 0 1 1-1h4.2a1 1 0 1 1 0 2H9a1 1 0 0 1-1-1Z"/>
+      </svg>
+      <span>讲义</span>
+    </button>
+    <button class="dock-btn" data-view="pitfalls" type="button">
+      <svg class="dock-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M12.66 2.36a1.7 1.7 0 0 0-1.32 0L4.82 5.04A2.2 2.2 0 0 0 3.45 7.08v4.62c0 4.92 3.36 8.58 7.82 9.95.47.14.99.14 1.46 0 4.46-1.37 7.82-5.03 7.82-9.95V7.08a2.2 2.2 0 0 0-1.37-2.04l-6.52-2.68ZM12 7.4a1.1 1.1 0 0 1 1.1 1.1v4.2a1.1 1.1 0 1 1-2.2 0V8.5A1.1 1.1 0 0 1 12 7.4Zm0 9.45a1.25 1.25 0 1 0 0-2.5 1.25 1.25 0 0 0 0 2.5Z"/>
+      </svg>
+      <span>避坑</span>
+    </button>
+    <button class="dock-btn" data-view="xuangang" type="button">
+      <svg class="dock-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2.25c-4.14 0-7.5 3.36-7.5 7.5 0 5.38 6.45 11.42 6.72 11.67a1.15 1.15 0 0 0 1.56 0c.27-.25 6.72-6.29 6.72-11.67 0-4.14-3.36-7.5-7.5-7.5Zm0 10.35a2.85 2.85 0 1 0 0-5.7 2.85 2.85 0 0 0 0 5.7Z"/>
+      </svg>
+      <span>选岗</span>
+    </button>
+    <button class="dock-btn" data-view="plan" type="button">
+      <svg class="dock-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2.25c5.385 0 9.75 4.365 9.75 9.75s-4.365 9.75-9.75 9.75S2.25 17.385 2.25 12 6.615 2.25 12 2.25Zm4.53 7.72a1.05 1.05 0 0 0-1.485-1.485l-4.295 4.295-1.795-1.795a1.05 1.05 0 0 0-1.485 1.485l2.538 2.538a1.05 1.05 0 0 0 1.484 0l5.038-5.038Z"/>
+      </svg>
+      <span>打卡</span>
+    </button>
+  </nav>
+
+  <!-- Drawer Backdrop -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+  <!-- Global Command Search Modal (Ctrl+K) -->
+  <div class="modal-overlay" id="searchModal" hidden>
+    <div class="modal-card search-modal" role="dialog" aria-modal="true" aria-label="全站检索">
+      <div class="search-input-row">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="globalSearchInput" type="search" placeholder="检索讲义、时政专题、图解、避坑铁律或申论规范词（如：生态环境法典、平均数增长量、深圳 Q92）..." autocomplete="off" />
+        <button class="close-btn" id="btnCloseSearch" type="button">Esc</button>
+      </div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+  </div>
+
+  <!-- SVG Zoom Lightbox Modal -->
+  <div class="modal-overlay" id="svgLightbox" hidden>
+    <div class="modal-card lightbox-card" role="dialog" aria-modal="true" aria-label="图解放大视图">
+      <div class="modal-head">
+        <h3 id="lightboxTitle">矢量图解详情</h3>
+        <div class="lightbox-tools">
+          <div class="lightbox-nav-group" id="lbNavGroup">
+            <button class="close-btn" id="btnLbPrev" type="button" title="上一幅 (←)">←</button>
+            <span class="lb-counter" id="lbCounter">1 / 1</span>
+            <button class="close-btn" id="btnLbNext" type="button" title="下一幅 (→)">→</button>
+          </div>
+          <div class="lightbox-zoom-group">
+            <button class="close-btn" id="btnLbZoomOut" type="button" title="缩小 (-)">−</button>
+            <span class="lb-counter" id="lbZoomPct">100%</span>
+            <button class="close-btn" id="btnLbZoomIn" type="button" title="放大 (+)">+</button>
+            <button class="close-btn" id="btnLbZoomReset" type="button" title="重置缩放 (0)">重置</button>
+          </div>
+          <button class="close-btn" id="btnCloseLightbox" type="button">关闭 ✕</button>
+        </div>
+      </div>
+      <div class="lightbox-body" id="lightboxBody"><div class="lightbox-stage" id="lightboxStage"></div></div>
+    </div>
+  </div>
+
+  <!-- Read-Only Exam Example Reference Modal (only for exam chart examples) -->
+  <div class="modal-overlay" id="refModal" hidden>
+    <div class="modal-card question-modal" role="dialog" aria-modal="true" aria-label="考情例题参考">
+      <div class="modal-head">
+        <div class="q-modal-meta" id="refModalMeta"></div>
+        <button class="close-btn" id="btnCloseRef" type="button">关闭 ✕</button>
+      </div>
+      <div class="q-modal-body" id="refModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Apple Liquid Glass Account & Cloud Sync Modal -->
+  <div class="modal-overlay" id="authModal" hidden>
+    <div class="modal-card auth-modal" role="dialog" aria-modal="true" aria-label="账号与云同步">
+      <div class="modal-head">
+        <h3 id="authModalTitle">账号登录与云同步</h3>
+        <button class="close-btn" id="btnCloseAuth" type="button">关闭</button>
+      </div>
+      <div class="auth-modal-body" id="authModalBody"></div>
+    </div>
+  </div>
+
+  <button class="back-top-btn" id="btnBackTop" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
+  <div class="toast-bar" id="toastBar" role="status" aria-live="polite" hidden></div>
+
+  <script src="./assets/knowledge_data.js?v=24.2"></script>
+  <script src="./assets/legacy_core.js?v=24.2"></script>
+  <script src="./assets/platform_bundle.js?v=24.2"></script>
+  <script src="./assets/app.js?v=24.2"></script>
+</body>
+</html>

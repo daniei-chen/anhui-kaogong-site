@@ -1,0 +1,24 @@
+{
+  "name": "安徽公考备考",
+  "short_name": "安徽公考",
+  "description": "考情分析 · 模块讲义 · 避坑指南 · 计划打卡（纯讲义精读手册）",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FBFBFD",
+  "theme_color": "#FFFFFF",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
