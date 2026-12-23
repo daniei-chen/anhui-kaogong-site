@@ -1,47 +1,58 @@
-/* Anhui Kaogong V24.2 Full-Offline Versioned Service Worker */
-const CACHE_NAME = "anhui-kaogong-v242";
+/* Anhui Kaogong V25.0 — Atomic Versioned Service Worker */
+const CACHE_PREFIX = "anhui-kaogong-";
+const CACHE_NAME = `${CACHE_PREFIX}v250`;
+const VER = "25.0";
 const CORE_ASSETS = [
   "/",
   "/manifest.json",
   "/assets/icon-192.png",
   "/assets/icon-512.png",
   "/assets/apple-touch-icon.png",
-  "/assets/redesign.css?v=24.2",
-  "/assets/knowledge_data.js?v=24.2",
-  "/assets/legacy_core.js?v=24.2",
-  "/assets/platform_bundle.js?v=24.2",
-  "/assets/app.js?v=24.2",
+  `/assets/redesign.css?v=${VER}`,
+  `/assets/knowledge_data.js?v=${VER}`,
+  `/assets/legacy_core.js?v=${VER}`,
+  `/assets/platform_bundle.js?v=${VER}`,
+  `/assets/app.js?v=${VER}`,
 ];
 const LAZY_ASSETS = [
-  "/assets/shenlun_docs_data.js?v=24.2",
-  "/assets/shizheng_data.js?v=24.2",
-  "/assets/changshi_extra_data.js?v=24.2",
-  "/assets/xg_map.js?v=24.2",
-  "/assets/xuangang.js?v=24.2",
-  "/assets/ref_zhengzhi.js?v=24.2",
-  "/assets/ref_changshi.js?v=24.2",
-  "/assets/ref_shuliang.js?v=24.2",
-  "/assets/ref_yanyu.js?v=24.2",
-  "/assets/ref_panduan.js?v=24.2",
-  "/assets/ref_ziliao.js?v=24.2",
+  `/assets/shenlun_docs_data.js?v=${VER}`,
+  `/assets/shizheng_data.js?v=${VER}`,
+  `/assets/changshi_extra_data.js?v=${VER}`,
+  `/assets/xg_map.js?v=${VER}`,
+  `/assets/xuangang.js?v=${VER}`,
+  `/assets/ref_zhengzhi.js?v=${VER}`,
+  `/assets/ref_changshi.js?v=${VER}`,
+  `/assets/ref_shuliang.js?v=${VER}`,
+  `/assets/ref_yanyu.js?v=${VER}`,
+  `/assets/ref_panduan.js?v=${VER}`,
+  `/assets/ref_ziliao.js?v=${VER}`,
 ];
 
+// Audit #12: atomic install — if ANY core asset fails, abort install and keep previous cache intact!
 self.addEventListener("install", (e) => {
-  self.skipWaiting();
   e.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(CORE_ASSETS.map((u) => cache.add(u)))
-    )
+      Promise.all(
+        CORE_ASSETS.map((u) =>
+          fetch(u, { cache: "reload" }).then((res) => {
+            if (!res || !res.ok) throw new Error(`Core precache failed: ${u} (${res ? res.status : "no-res"})`);
+            return cache.put(u, res);
+          })
+        )
+      )
+    ).then(() => self.skipWaiting())
   );
 });
 
+// Only delete obsolete caches belonging to THIS app (CACHE_PREFIX)
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(
+        keys.filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME).map((k) => caches.delete(k))
+      ))
       .then(() => self.clients.claim())
       .then(() => {
-        // Gently warm lazy packs into cache in the background without blocking first paint
         caches.open(CACHE_NAME).then((cache) => {
           LAZY_ASSETS.forEach((u) => {
             cache.match(u).then((hit) => { if (!hit) cache.add(u).catch(() => {}); });
@@ -56,26 +67,25 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Never cache API calls
   if (url.pathname.startsWith("/api/")) return;
 
-  // Navigation requests: network-first with offline cache fallback
-  if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith(".html")) {
+  // Audit #29: only cache "/" when response is HTML from actual home/index route!
+  if (req.mode === "navigate") {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          if (res && res.ok) {
+          const ct = (res && res.headers && res.headers.get("content-type")) || "";
+          if (res && res.ok && (url.pathname === "/" || url.pathname === "/index.html") && ct.includes("text/html")) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((c) => c.put("/", copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match("/") || caches.match(req))
+        .catch(() => caches.match("/").then((hit) => hit || caches.match(req)))
     );
     return;
   }
 
-  // Versioned static JS/CSS/SVG assets: cache-first, populate cache for offline reading
   if (url.pathname.startsWith("/assets/")) {
     e.respondWith(
       caches.match(req).then((cached) => {

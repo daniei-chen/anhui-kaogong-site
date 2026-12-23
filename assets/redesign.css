@@ -7,6 +7,7 @@
 :root,
 [data-theme="light"] {
   --bg: #FBFBFD;
+  --bg-soft: #F5F5F7;
   --page-bg: #FFFFFF;
   --surface: #F5F5F7;
   --surface-elevated: #FFFFFF;
@@ -74,6 +75,7 @@
 
 [data-theme="dark"] {
   --bg: #111113;
+  --bg-soft: rgba(255, 255, 255, 0.08);
   --page-bg: #161618;
   --surface: #1C1C1F;
   --surface-elevated: #1E1E22;
@@ -811,6 +813,14 @@ body.focus-reading .academy-layout {
 body.focus-reading .left-rail,
 body.focus-reading .module-strip-bar {
   display: none;
+}
+@media (max-width: 1023px) {
+  body.focus-reading .left-rail.open {
+    display: block;
+    left: 0;
+    visibility: visible;
+    pointer-events: auto;
+  }
 }
 
 /* Calm Borderless Chapter Header */
@@ -4326,3 +4336,11 @@ mark.sz-key {
   border-color: rgba(255, 255, 255, 0.14);
   filter: brightness(0.92);
 }
+
+/* V25.0 Search separate xuangang bar, full bookmark scroll & backup row */
+.search-bm-list { max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+.search-xg-bar { padding: 8px 12px 10px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--surface-subtle); }
+.auth-backup-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 8px; }
+.auth-backup-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.xg-detail-btn { font-size: 12.2px; font-weight: 700; white-space: nowrap; }
+[data-theme="dark"] .xg-detail-btn { color: var(--accent-text); }

@@ -26,7 +26,7 @@
     meta: { title: "申论全量公文/应用文蓝图（含全部小分支）", count: 62, cats: [] },
     docs: [],
   };
-  const V_TAG = "24.2";
+  const V_TAG = "25.0";
   const _scriptCache = {};
   function loadScriptOnce(src) {
     if (_scriptCache[src]) return _scriptCache[src];
@@ -74,6 +74,38 @@
   if (!DATA) return;
 
   const LS_KEY = "kaogong_handbook_v4";
+  const READ_KEY = "kaogong_read_pos_v1";
+  const ACTIVE_USER_KEY = "kaogong_active_uid_v1";
+  function getActiveLsKey() {
+    try {
+      const uid = localStorage.getItem(ACTIVE_USER_KEY);
+      if (uid && /^[a-zA-Z0-9_-]+$/.test(uid)) return `kaogong_handbook_u_${uid}`;
+    } catch (_) {}
+    return LS_KEY;
+  }
+  function beijingDateKey(tsMs) {
+    const d = new Date((typeof tsMs === "number" ? tsMs : Date.now()) + 8 * 3600000);
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+  }
+  function daysUntilBeijing(dateStr) {
+    const m = String(dateStr || "2027-03-14").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return 0;
+    const tKey = beijingDateKey(Date.now()).split("-").map(Number);
+    const utcNow = Date.UTC(tKey[0], tKey[1] - 1, tKey[2]);
+    const utcTar = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return Math.max(0, Math.round((utcTar - utcNow) / 86400000));
+  }
+  function isPlanActiveOnDate(p, dateKey) {
+    if (!p) return false;
+    const freq = p.freq === "单次" ? "仅今日" : (p.freq || "每日");
+    if (freq === "仅今日") return !p.taskDate || p.taskDate === dateKey;
+    if (freq === "工作日") {
+      const parts = dateKey.split("-").map(Number);
+      const dow = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2])).getUTCDay();
+      return dow >= 1 && dow <= 5;
+    }
+    return true;
+  }
   const VALID_VIEWS = new Set(["situation", "lectures", "pitfalls", "xuangang", "plan"]);
   const VALID_LENSES = new Set(["cards", "read", "gallery", "shizheng", "gongji"]);
   const MASTERY_LABELS = { 0: "○ 未读", 1: "◐ 巩固中", 2: "✓ 已掌握" };
@@ -192,8 +224,12 @@
     examDate: "2027-03-14",
     plans: [],
     planLogs: {},
+    planSnapshots: {}, // dateKey -> { total, done } (immutable heatmap history)
+    planResetTs: {},   // dateKey -> timestamp ms (prevents sync resurrecting undone check-ins)
     focusLogs: {}, // dateKey -> minutes
+    focusSessions: {}, // sessionId -> { dateKey, mins } (idempotent cross-device sum)
     deletedPlanIds: {}, // id -> timestamp ms (cloud sync tombstone)
+    pitTargetUid: "",
     planFilter: "all",
     planBandFilter: "all",
     planDraftCat: "ziliao",
@@ -225,7 +261,7 @@
   let lbIdx = -1;
   let lbZoom = 100;
   let focusTickTimer = null;
-  const focusTimer = { planId: "", title: "", cat: "ziliao", totalSec: 0, remainingSec: 0, endAt: 0, running: false };
+  const focusTimer = { planId: "", title: "", cat: "ziliao", totalSec: 0, remainingSec: 0, endAt: 0, running: false, sessionId: "", taskVer: 0 };
 
   function fmtSec(sec) {
     const s = Math.max(0, Math.floor(sec));
@@ -234,7 +270,7 @@
 
   function stopFocusTimer() {
     if (focusTickTimer) { clearInterval(focusTickTimer); focusTickTimer = null; }
-    focusTimer.planId = ""; focusTimer.running = false; focusTimer.remainingSec = 0; focusTimer.endAt = 0;
+    focusTimer.planId = ""; focusTimer.running = false; focusTimer.remainingSec = 0; focusTimer.endAt = 0; focusTimer.sessionId = ""; focusTimer.taskVer = 0;
   }
 
   function startFocusTicker() {
@@ -407,6 +443,9 @@
       chapRead: {},
       deletedChapRead: {},
       focusLogs: {},
+      focusSessions: {},
+      planSnapshots: {},
+      planResetTs: {},
       deletedPlanIds: {},
       pace: { ...defaultState.pace },
       targetAcc: { ...defaultState.targetAcc },
@@ -419,7 +458,7 @@
       xgUpdatedAt: 0,
     };
     try {
-      const raw = localStorage.getItem(LS_KEY);
+      const raw = localStorage.getItem(getActiveLsKey());
       if (raw) {
         const parsed = JSON.parse(raw);
         loaded = {
@@ -436,6 +475,9 @@
           chapRead: parsed.chapRead && typeof parsed.chapRead === "object" ? { ...parsed.chapRead } : {},
           deletedChapRead: parsed.deletedChapRead && typeof parsed.deletedChapRead === "object" ? { ...parsed.deletedChapRead } : {},
           focusLogs: parsed.focusLogs && typeof parsed.focusLogs === "object" ? { ...parsed.focusLogs } : {},
+          focusSessions: parsed.focusSessions && typeof parsed.focusSessions === "object" ? { ...parsed.focusSessions } : {},
+          planSnapshots: parsed.planSnapshots && typeof parsed.planSnapshots === "object" ? { ...parsed.planSnapshots } : {},
+          planResetTs: parsed.planResetTs && typeof parsed.planResetTs === "object" ? { ...parsed.planResetTs } : {},
           deletedPlanIds: parsed.deletedPlanIds && typeof parsed.deletedPlanIds === "object" ? { ...parsed.deletedPlanIds } : {},
           pace: { ...defaultState.pace, ...(parsed.pace || {}) },
           targetAcc: { ...defaultState.targetAcc, ...(parsed.targetAcc || {}) },
@@ -478,9 +520,86 @@
     return loaded;
   }
 
+  // Audit #01: Transactional read-merge-write prevents two open tabs clobbering bookmarks/check-ins!
+  function mergeIntoDisk(disk, mem) {
+    if (!disk || typeof disk !== "object") return mem;
+    const out = { ...disk, ...mem };
+    // Union bookmarks with tombstones
+    const delBm = { ...(disk.deletedBookmarks || {}) };
+    Object.entries(mem.deletedBookmarks || {}).forEach(([k, v]) => { delBm[k] = Math.max(Number(delBm[k] || 0), Number(v || 0)); });
+    const bm = {};
+    new Set([...Object.keys(disk.bookmarks || {}), ...Object.keys(mem.bookmarks || {})]).forEach((k) => {
+      const a = disk.bookmarks && disk.bookmarks[k]; const b = mem.bookmarks && mem.bookmarks[k];
+      const pick = (b && (!a || Number(b.addedAt || 0) >= Number(a.addedAt || 0))) ? b : a;
+      if (pick && (!delBm[k] || Number(pick.addedAt || 0) > delBm[k])) bm[k] = pick;
+    });
+    out.bookmarks = bm; out.deletedBookmarks = delBm;
+    // Union chapRead with tombstones
+    const delCr = { ...(disk.deletedChapRead || {}) };
+    Object.entries(mem.deletedChapRead || {}).forEach(([k, v]) => { delCr[k] = Math.max(Number(delCr[k] || 0), Number(v || 0)); });
+    const cr = {};
+    new Set([...Object.keys(disk.chapRead || {}), ...Object.keys(mem.chapRead || {})]).forEach((k) => {
+      const av = disk.chapRead && disk.chapRead[k]; const bv = mem.chapRead && mem.chapRead[k];
+      const best = Math.max(av ? (Number(av) > 1000 ? Number(av) : 1) : 0, bv ? (Number(bv) > 1000 ? Number(bv) : 1) : 0);
+      if (best > 0 && (!delCr[k] || best > delCr[k])) cr[k] = best === 1 ? true : best;
+    });
+    out.chapRead = cr; out.deletedChapRead = delCr;
+    // Union xgFavs with tombstones
+    const delXg = { ...(disk.deletedXgFavs || {}) };
+    Object.entries(mem.deletedXgFavs || {}).forEach(([k, v]) => { delXg[k] = Math.max(Number(delXg[k] || 0), Number(v || 0)); });
+    const xgTs = {}; const xgFavs = [];
+    new Set([...(Array.isArray(disk.xgFavs) ? disk.xgFavs : []), ...(Array.isArray(mem.xgFavs) ? mem.xgFavs : [])]).forEach((id) => {
+      if (!id) return;
+      const dt = (disk.xgFavTs && disk.xgFavTs[id]) ? Number(disk.xgFavTs[id]) : ((Array.isArray(disk.xgFavs) && disk.xgFavs.includes(id)) ? 1 : 0);
+      const mt = (mem.xgFavTs && mem.xgFavTs[id]) ? Number(mem.xgFavTs[id]) : ((Array.isArray(mem.xgFavs) && mem.xgFavs.includes(id)) ? 1 : 0);
+      const best = Math.max(dt, mt);
+      if (best > 0 && (!delXg[id] || best > delXg[id])) { xgFavs.push(id); xgTs[id] = best; }
+    });
+    out.xgFavs = xgFavs; out.xgFavTs = xgTs; out.deletedXgFavs = delXg;
+    // Merge focusSessions idempotently & recompute focusLogs sums
+    const fSess = { ...(disk.focusSessions || {}), ...(mem.focusSessions || {}) };
+    out.focusSessions = fSess;
+    const fLogs = { ...(disk.focusLogs || {}), ...(mem.focusLogs || {}) };
+    const sessSums = {};
+    Object.values(fSess).forEach((s) => { if (s && s.dateKey && s.mins > 0) sessSums[s.dateKey] = (sessSums[s.dateKey] || 0) + Number(s.mins); });
+    Object.entries(sessSums).forEach(([dk, sum]) => { fLogs[dk] = Math.max(Number(fLogs[dk] || 0), sum); });
+    out.focusLogs = fLogs;
+    // Merge plans respecting tombstones
+    const delPl = { ...(disk.deletedPlanIds || {}) };
+    Object.entries(mem.deletedPlanIds || {}).forEach(([k, v]) => { delPl[k] = Math.max(Number(delPl[k] || 0), Number(v || 0)); });
+    const pMap = new Map();
+    (Array.isArray(disk.plans) ? disk.plans : []).forEach((p) => { if (p && p.id && !delPl[p.id]) pMap.set(p.id, p); });
+    (Array.isArray(mem.plans) ? mem.plans : []).forEach((p) => {
+      if (!p || !p.id || delPl[p.id]) return;
+      const prev = pMap.get(p.id);
+      if (!prev || Number(p.updatedAt || 0) >= Number(prev.updatedAt || 0)) pMap.set(p.id, p);
+    });
+    out.plans = Array.from(pMap.values()); out.deletedPlanIds = delPl;
+    // Merge planLogs respecting reset timestamps
+    const rTs = { ...(disk.planResetTs || {}) };
+    Object.entries(mem.planResetTs || {}).forEach(([k, v]) => { rTs[k] = Math.max(Number(rTs[k] || 0), Number(v || 0)); });
+    const pLogs = { ...(disk.planLogs || {}) };
+    Object.entries(mem.planLogs || {}).forEach(([dk, arr]) => {
+      if (!Array.isArray(arr)) return;
+      if (Number(mem.planResetTs && mem.planResetTs[dk] || 0) > Number(disk.planResetTs && disk.planResetTs[dk] || 0)) {
+        pLogs[dk] = Array.from(new Set(arr));
+      } else {
+        pLogs[dk] = Array.from(new Set([...(Array.isArray(pLogs[dk]) ? pLogs[dk] : []), ...arr]));
+      }
+    });
+    out.planLogs = pLogs; out.planResetTs = rTs;
+    out.planSnapshots = { ...(disk.planSnapshots || {}), ...(mem.planSnapshots || {}) };
+    return out;
+  }
+
   function saveState(skipCloud) {
     try {
-      localStorage.setItem(LS_KEY, JSON.stringify(state));
+      const k = getActiveLsKey();
+      const rawDisk = localStorage.getItem(k);
+      const disk = rawDisk ? JSON.parse(rawDisk) : null;
+      const merged = disk ? mergeIntoDisk(disk, state) : state;
+      state = merged;
+      localStorage.setItem(k, JSON.stringify(state));
     } catch (e) {}
     if (!skipCloud && typeof scheduleCloudPush === "function") scheduleCloudPush();
   }
@@ -570,8 +689,13 @@
   function closeDrawer() {
     const rail = document.getElementById("academyLeftRail");
     const bd = document.getElementById("drawerBackdrop");
+    const wasOpen = rail && rail.classList.contains("open");
     if (rail) rail.classList.remove("open");
     if (bd) bd.classList.remove("open");
+    if (wasOpen && window.__drawerTrigger && typeof window.__drawerTrigger.focus === "function") {
+      try { window.__drawerTrigger.focus(); } catch (_) {}
+      window.__drawerTrigger = null;
+    }
   }
 
   function toggleDrawer() {
@@ -580,7 +704,7 @@
       requestAnimationFrame(() => {
         const rail = document.getElementById("academyLeftRail");
         const bd = document.getElementById("drawerBackdrop");
-        if (rail) rail.classList.add("open");
+        if (rail) { rail.classList.add("open"); const f = rail.querySelector("button, a, input"); if (f) f.focus(); }
         if (bd) bd.classList.add("open");
       });
       return;
@@ -589,7 +713,8 @@
     const bd = document.getElementById("drawerBackdrop");
     if (rail && rail.classList.contains("open")) closeDrawer();
     else {
-      if (rail) rail.classList.add("open");
+      window.__drawerTrigger = document.activeElement;
+      if (rail) { rail.classList.add("open"); const f = rail.querySelector("button, a, input"); if (f) f.focus(); }
       if (bd) bd.classList.add("open");
     }
   }
@@ -636,7 +761,7 @@
   const BHF_STATIC_SUMMARY = [
     { frac: "1/2", pct: "50.0%" }, { frac: "1/3", pct: "33.3%" }, { frac: "1/4", pct: "25.0%" },
     { frac: "1/5", pct: "20.0%" }, { frac: "1/6", pct: "16.7%" }, { frac: "1/7", pct: "14.3%" },
-    { frac: "1/8", pct: "12.5%" }, { frac: "1/9", pct: "11.1%" }, { frac: "1/11", pct: "9.1%" },
+    { frac: "1/8", pct: "12.5%" }, { frac: "1/9", pct: "11.1%" }, { frac: "1/10", pct: "10.0%" }, { frac: "1/11", pct: "9.1%" },
     { frac: "1/12", pct: "8.3%" }, { frac: "1/13", pct: "7.7%" }, { frac: "1/14", pct: "7.1%" },
     { frac: "1/15", pct: "6.7%" }, { frac: "1/16", pct: "6.25%" }, { frac: "1/17", pct: "5.9%" },
     { frac: "1/18", pct: "5.6%" }, { frac: "1/19", pct: "5.3%" }, { frac: "1/20", pct: "5.0%" }
@@ -956,10 +1081,11 @@
       else backScore += pts;
       return { ...m, targetPct: pct, estCorrect: exactCorrect, estScore: pts, paceMins: mins, roi, avgScore26, deltaVsAvg };
     });
+    // Audit #11: uniform accuracy must yield equal bounds (no phantom +1.4 offset)
     const rawShift = (((backScore / 64) - (frontScore / 36)) * 2.4);
     const weightedShift = Math.max(-1.2, Math.min(2.0, rawShift));
-    const weightedLow = Math.max(0, totalScore + weightedShift);
-    const weightedHigh = Math.min(100, weightedLow + 1.4);
+    const weightedLow = Math.max(0, Math.min(100, totalScore + weightedShift));
+    const weightedHigh = weightedLow;
     return { rows, totalScore, totalCorrect, frontScore, backScore, weightedLow, weightedHigh };
   }
 
@@ -1059,13 +1185,15 @@
     const totSub = document.getElementById("scoreTotalSub");
     if (totSub) totSub.textContent = `等权估算：答对 ${totalCorrect.toFixed(1)} / 125 题（满分 100 分）`;
     const wSub = document.getElementById("scoreWeightedSub");
-    if (wSub) wSub.textContent = `难度加权参考：${weightedLow.toFixed(1)}–${weightedHigh.toFixed(1)} 分（官方不公布单题权重）`;
+    if (wSub) wSub.textContent = weightedLow === totalScore
+      ? `模块均衡 · 加权敏感值：${weightedLow.toFixed(1)} 分（官方不公布单题权重）`
+      : `难度倾斜参考：${Math.min(totalScore, weightedLow).toFixed(1)}–${Math.max(totalScore, weightedLow).toFixed(1)} 分（官方不公布单题权重）`;
     const frEl = document.getElementById("scoreFrontVal");
     if (frEl) frEl.textContent = `${frontScore.toFixed(1)} / 36.0 分`;
     const bkEl = document.getElementById("scoreBackVal");
     if (bkEl) bkEl.textContent = `${backScore.toFixed(1)} / 64.0 分`;
-    const diagEl = document.getElementById("roiDiagStrip");
-    if (diagEl) diagEl.outerHTML = buildRoiDiagnosisHtml(rows);
+    const diagSlot = document.getElementById("roiDiagSlot");
+    if (diagSlot) diagSlot.innerHTML = buildRoiDiagnosisHtml(rows);
   }
 
   function buildSitModulePaneHtml(modId) {
@@ -1192,7 +1320,7 @@
             <div class="score-stat-lbl">按当前目标 · 整体预计能考</div>
             <div class="score-stat-val" id="scoreTotalVal">${totalScore.toFixed(1)} 分</div>
             <div class="score-stat-sub" id="scoreTotalSub">等权估算：答对 ${totalCorrect.toFixed(1)} / 125 题（满分 100 分）</div>
-            <div class="score-stat-sub" id="scoreWeightedSub" style="color:var(--accent-text);font-weight:600;">难度加权参考：${weightedLow.toFixed(1)}–${weightedHigh.toFixed(1)} 分（官方不公布单题权重）</div>
+            <div class="score-stat-sub" id="scoreWeightedSub" style="color:var(--accent-text);font-weight:600;">${weightedLow === totalScore ? `模块均衡 · 加权敏感值：${weightedLow.toFixed(1)} 分` : `难度倾斜参考：${Math.min(totalScore, weightedLow).toFixed(1)}–${Math.max(totalScore, weightedLow).toFixed(1)} 分`}（官方不公布单题权重）</div>
           </div>
           <div class="score-stat-box">
             <div class="score-stat-lbl">后 80 题富矿区（言语+判断+资料）</div>
@@ -1210,7 +1338,7 @@
             <div class="score-stat-sub">连续两年锁定 63.6%（约 79.5 题）</div>
           </div>
         </div>
-        ${buildRoiDiagnosisHtml(rows)}
+        <div id="roiDiagSlot">${buildRoiDiagnosisHtml(rows)}</div>
 
         <div class="glass-table-wrap">
           <table class="glass-table">
@@ -1403,7 +1531,7 @@
   ];
   const SL_2027_WARNINGS = [
     { title: "① 长篇应用文分流/替代大作文", desc: "安徽 B 卷（2022–2023）与 C 卷多次以 30–35 分案例介绍/参评材料/宣传报道替代议论文；近年仍稳守 25 分重磅公文，切忌只练大作文而冷落公文实务。" },
-    { title: "② 基层实务“一题两问”持续加码", desc: "2025–2026 年 Q2 几乎全线锁定“梳理问题 + 提出建议”（菜市场调研、农用地膜、停车场、乡村新职业、外来入侵物种），重考一线干部靶向破题与落地闭环。" },
+    { title: "② 基层实务“一题两问”高频出现", desc: "站内 6 套 2025–2026 安徽主卷中 5 套 Q2 考“梳理问题 + 提出建议”（菜市场调研、农用地膜、停车场、乡村新职业、外来入侵物种）；2025 A 卷 Q2 为词句解释例外，备考不可死押单一题型。" },
     { title: "③ 政策书面化与限定视角转化", desc: "高分愈发依赖规范政务表达（做法成效配比、新变化状态词、法治营商限定视角），照搬群众大白话与材料流水账会被系统压档。" },
     { title: "④ 反套话 · 反模板 · 本土化加分", desc: "阅卷显著加大对万能排比开头与空洞口号的压分力度，能自然融入安徽 D 县产业转型、六尺巷、小岗村、皖南古村落等治理逻辑的答卷更具优势。" },
   ];
@@ -3221,6 +3349,10 @@
   }
 
   function getFilteredPitfalls() {
+    if (state.pitTargetUid) {
+      const target = getCombinedPitfallsForMod("all").filter((item) => item.uid === state.pitTargetUid);
+      if (target.length) return target;
+    }
     const kw = (state.pitSearch || "").trim().toLowerCase();
     const activeSev = getActivePitSev();
     return getCombinedPitfallsForMod(state.pitMod).filter((item) => {
@@ -3749,10 +3881,11 @@
   }
 
   function renderPlan() {
-    const plans = (Array.isArray(state.plans) ? [...state.plans] : []).sort((a, b) => parseTimeMins(a.startTime || "09:00") - parseTimeMins(b.startTime || "09:00"));
+    const allPlans = (Array.isArray(state.plans) ? [...state.plans] : []).sort((a, b) => parseTimeMins(a.startTime || "09:00") - parseTimeMins(b.startTime || "09:00"));
     const today = new Date();
-    const todayKey = toDateKey(today);
-    const doneIds = getTodayDoneIds();
+    const todayKey = beijingDateKey(Date.now());
+    const plans = allPlans.filter((p) => isPlanActiveOnDate(p, todayKey));
+    const doneIds = Array.isArray(state.planLogs[todayKey]) ? state.planLogs[todayKey] : [];
     const validPlanIds = new Set(plans.map((p) => p.id));
     const doneValidIds = doneIds.filter((id) => validPlanIds.has(id));
     const doneSet = new Set(doneValidIds);
@@ -3762,7 +3895,10 @@
     const circumference = 2 * Math.PI * 34;
     const dashOffset = circumference * (1 - pct / 100);
     const streak = computePlanStreak();
-    const daysLeft = Math.max(0, Math.ceil((new Date(state.examDate || "2027-03-14").getTime() - Date.now()) / 86400000));
+    const daysLeft = daysUntilBeijing(state.examDate || "2027-03-14");
+    // Update today's immutable snapshot denominator without mutating past days
+    if (!state.planSnapshots || typeof state.planSnapshots !== "object") state.planSnapshots = {};
+    if (totalCount > 0 || doneCount > 0) state.planSnapshots[todayKey] = { total: totalCount, done: doneCount };
 
     // Calculate total scheduled minutes today
     const totalMins = plans.reduce((acc, p) => {
@@ -3811,15 +3947,17 @@
         </div>`;
     }).join("");
 
-    // Build 14-day single-hue emerald heatmap
+    // Build 14-day single-hue emerald heatmap using immutable daily snapshots (adding tasks today never recolors yesterday!)
     const heatHtml = Array.from({ length: 14 }, (_, idx) => {
       const d = new Date(today);
       d.setDate(today.getDate() - (13 - idx));
-      const dk = toDateKey(d);
+      const dk = beijingDateKey(d.getTime());
       const cnt = (state.planLogs[dk] || []).length;
-      const ratio = totalCount > 0 ? cnt / totalCount : 0;
+      const snap = state.planSnapshots && state.planSnapshots[dk];
+      const denom = (snap && snap.total > 0) ? snap.total : (dk === todayKey ? totalCount : 0);
+      const ratio = denom > 0 ? cnt / denom : (cnt > 0 ? 1 : 0);
       const lv = cnt === 0 ? "" : ratio >= 1 ? "lv4" : ratio >= 0.6 ? "lv3" : ratio >= 0.3 ? "lv2" : "lv1";
-      return `<div class="plan-heat-cell ${lv}" title="${dk}：完成 ${cnt} 项">${d.getDate()}</div>`;
+      return `<div class="plan-heat-cell ${lv}" title="${dk}：完成 ${cnt}${denom > 0 ? ` / ${denom}` : ""} 项">${d.getDate()}</div>`;
     }).join("");
 
     const slot = getSuggestedNextSlot();
@@ -4114,25 +4252,13 @@
         }
       });
       const bmHtml = bmList.length
-        ? `<div class="search-bm-section"><div class="search-bm-head">★ 我的收藏夹（${bmList.length} 条 · 点击直达）</div>${bmList.slice(0, 12).map((b, i) => `<button type="button" class="search-bm-hit" onclick="window.__searchBmActions[${i}]()"><span class="pill" style="flex-shrink:0;">${escHtml(b.lens === "shizheng" ? "时政" : b.lens === "gongji" ? "公基" : (getMod(b.modId).shortName || "讲义"))}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(b.title)}</span></button>`).join("")}</div>`
+        ? `<div class="search-bm-section"><div class="search-bm-head">★ 我的收藏夹（${bmList.length} 条 · 点击直达）</div><div class="search-bm-list">${bmList.map((b, i) => `<button type="button" class="search-bm-hit" onclick="window.__searchBmActions[${i}]()"><span class="pill" style="flex-shrink:0;">${escHtml(b.lens === "shizheng" ? "时政" : b.lens === "gongji" ? "公基" : (getMod(b.modId).shortName || "讲义"))}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(b.title)}</span></button>`).join("")}</div></div>`
         : "";
-      box.innerHTML = `${bmHtml}<div style="padding:14px;color:var(--text-muted);font-size:13.5px;">支持全站检索与选岗直跳：42 章系统教材、84 节考点精讲、${(SHIZHENG.meta && SHIZHENG.meta.topicCount) || 91} 篇权威时政专题、${(CHANGSHI_EXTRA.meta && CHANGSHI_EXTRA.meta.topicCount) || 25} 篇法规公基、${totalSvgs} 幅高清图解、305 条行测避坑、30 条申论避坑、${(PLATFORM.shenlun?.normDict || []).length} 条申论规范词、${(SHENLUN_DOCS.meta && SHENLUN_DOCS.meta.count) || 62} 类申论公文与范文、${(PLATFORM.shenlun?.sucai || []).length} 大主题素材、${(PLATFORM.shenlun?.anhuiCases || []).length} 个安徽案例，以及「选岗决策台」岗位直跳。支持 ↑ ↓ 选择、Enter 直达。</div>`;
+      box.innerHTML = `${bmHtml}<div style="padding:14px;color:var(--text-muted);font-size:13.5px;">支持全站检索：42 章系统教材、84 节考点精讲、${(SHIZHENG.meta && SHIZHENG.meta.topicCount) || 91} 篇权威时政专题、${(CHANGSHI_EXTRA.meta && CHANGSHI_EXTRA.meta.topicCount) || 25} 篇法规公基、${totalSvgs} 幅高清图解、305 条行测避坑、30 条申论避坑、${(PLATFORM.shenlun?.normDict || []).length} 条申论规范词、${(SHENLUN_DOCS.meta && SHENLUN_DOCS.meta.count) || 62} 类申论公文与范文、${(PLATFORM.shenlun?.sucai || []).length} 大主题素材与金句、${(PLATFORM.shenlun?.anhuiCases || []).length} 个安徽案例。支持 ↑ ↓ 选择、Enter 直达。</div>`;
       return;
     }
     const hits = [];
-
-    // Direct jump into 选岗决策台 search
-    if (q.length >= 2) {
-      hits.push({
-        tag: "选岗 · 岗位检索",
-        title: `前往「安徽选岗决策台」搜索「${term.trim()}」`,
-        action: () => {
-          document.getElementById("searchModal").hidden = true;
-          window.__xgPendingKw = term.trim();
-          setView("xuangang");
-        },
-      });
-    }
+    // Audit #07: keep 去选岗搜索 separate from ranked hits[]!
 
     (PLATFORM.legacyPitfalls || []).forEach((lp) => {
       if (`${lp.title} ${lp.trapPattern} ${lp.ironRule}`.toLowerCase().includes(q)) {
@@ -4140,7 +4266,12 @@
         hits.push({
           tag: `避坑 · ${m.shortName}`,
           title: stripHtml(lp.title),
-          action: () => { document.getElementById("searchModal").hidden = true; state.pitMod = m.id; state.pitSearch = stripHtml(lp.title); setView("pitfalls"); }
+          action: () => {
+            document.getElementById("searchModal").hidden = true;
+            state.pitMod = m.id; state.pitSev = "all"; state.pitFilter = "all";
+            state.pitSearch = ""; state.pitTargetUid = `lp_${lp.id}`;
+            setView("pitfalls", { subject: "xingce" });
+          }
         });
       }
     });
@@ -4200,7 +4331,12 @@
           hits.push({
             tag: `${m.shortName} · 坑${p.num}`,
             title: cleanName,
-            action: () => { document.getElementById("searchModal").hidden = true; state.pitMod = m.id; state.pitSearch = cleanName; setView("pitfalls"); }
+            action: () => {
+              document.getElementById("searchModal").hidden = true;
+              state.pitMod = m.id; state.pitSev = "all"; state.pitFilter = "all";
+              state.pitSearch = ""; state.pitTargetUid = p.uid;
+              setView("pitfalls", { subject: "xingce" });
+            }
           });
         }
       });
@@ -4216,12 +4352,39 @@
       }
     });
 
+    (PLATFORM.shenlun?.sucai || []).forEach((sc, si) => {
+      const hay = `${sc.theme || ""} ${sc.title || ""} ${(sc.quotes || []).join(" ")} ${(sc.points || []).join(" ")} ${JSON.stringify(sc.body || "")}`.toLowerCase();
+      if (hay.includes(q)) {
+        hits.push({
+          tag: `申论素材 · ${sc.theme || "金句"}`,
+          title: sc.title || sc.theme || "主题素材",
+          action: () => {
+            document.getElementById("searchModal").hidden = true;
+            state.slTab = "sucai";
+            setView("lectures", { subject: "shenlun" });
+            setTimeout(() => {
+              const target = Array.from(document.querySelectorAll("#slContentWrap, .card, h3, p")).find((el) => (el.textContent || "").includes(term.trim()));
+              if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
+            }, 90);
+          }
+        });
+      }
+    });
+
     (PLATFORM.shenlun?.anhuiCases || []).forEach((c) => {
       if (`${c.title || ""} ${c.theme || ""} ${c.fact || ""} ${c.use || ""}`.toLowerCase().includes(q)) {
         hits.push({
           tag: `申论案例 · ${c.track || "本土"}`,
           title: c.title || "安徽本土案例",
-          action: () => { document.getElementById("searchModal").hidden = true; state.slTab = "sucai"; setView("lectures", { subject: "shenlun" }); }
+          action: () => {
+            document.getElementById("searchModal").hidden = true;
+            state.slTab = "sucai";
+            setView("lectures", { subject: "shenlun" });
+            setTimeout(() => {
+              const target = Array.from(document.querySelectorAll(".card, tr, h3, strong")).find((el) => (el.textContent || "").includes(c.title || term.trim()));
+              if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
+            }, 90);
+          }
         });
       }
     });
@@ -4301,19 +4464,39 @@
       }
     });
 
-    const shown = hits.slice(0, 30);
+    // Rank: exact title (0) > prefix (1) > title includes (2) > other (3)
+    hits.sort((a, b) => {
+      const rank = (t) => {
+        const tl = String(t || "").toLowerCase();
+        if (tl === q) return 0;
+        if (tl.startsWith(q)) return 1;
+        if (tl.includes(q)) return 2;
+        return 3;
+      };
+      return rank(a.title) - rank(b.title);
+    });
+    const xgBarHtml = q.length >= 2
+      ? `<div class="search-xg-bar"><span style="font-size:12.2px;color:var(--text-muted);">想查招录岗位？</span><button type="button" class="btn btn-sm" id="btnSearchXgJump">去选岗搜索「${escHtml(term.trim())}」 →</button></div>`
+      : "";
+    const shown = hits.slice(0, 40);
     window.__searchHitActions = shown.map((h) => h.action);
     if (!shown.length) {
-      box.innerHTML = `<div style="padding:14px;color:var(--text-muted);">未找到匹配内容，换个关键词试试。</div>`;
-      return;
+      box.innerHTML = `<div style="padding:14px;color:var(--text-muted);">未找到匹配的讲义或避坑内容（共 0 条）。</div>${xgBarHtml}`;
+    } else {
+      searchFocusIdx = 0;
+      box.innerHTML = `<div class="search-meta-bar"><span>共找到 <strong>${hits.length}</strong> 条结果${hits.length > 40 ? "（显示前 40 条）" : ""}</span><span>↑↓ 切换 · Enter 直达</span></div>` +
+        shown.map((h, i) => `
+        <div class="search-hit ${i === 0 ? "is-focused" : ""}" data-hit-idx="${i}" onclick="window.__searchHitActions[${i}]()">
+          <span style="font-weight:700;font-size:13.2px;">${highlightMatch(h.title, term.trim())}</span>
+          <span class="pill">${escHtml(h.tag)}</span>
+        </div>`).join("") + xgBarHtml;
     }
-    searchFocusIdx = 0;
-    box.innerHTML = `<div class="search-meta-bar"><span>共找到 <strong>${hits.length}</strong> 条结果${hits.length > 30 ? "（显示前 30 条）" : ""}</span><span>↑↓ 切换 · Enter 直达</span></div>` +
-      shown.map((h, i) => `
-      <div class="search-hit ${i === 0 ? "is-focused" : ""}" data-hit-idx="${i}" onclick="window.__searchHitActions[${i}]()">
-        <span style="font-weight:700;font-size:13.2px;">${highlightMatch(h.title, term.trim())}</span>
-        <span class="pill">${escHtml(h.tag)}</span>
-      </div>`).join("");
+    const xgBtn = document.getElementById("btnSearchXgJump");
+    if (xgBtn) xgBtn.onclick = () => {
+      document.getElementById("searchModal").hidden = true;
+      window.__xgPendingKw = term.trim();
+      setView("xuangang");
+    };
   }
 
   function moveSearchFocus(delta) {
@@ -4644,12 +4827,16 @@
   });
 
   document.getElementById("btnOpenSearch").addEventListener("click", () => {
+    window.__searchTrigger = document.activeElement;
     document.getElementById("searchModal").hidden = false;
     ensureShenlunDocsLoaded().catch(() => {});
     runGlobalSearch("");
     setTimeout(() => document.getElementById("globalSearchInput").focus(), 40);
   });
-  document.getElementById("btnCloseSearch").addEventListener("click", () => { document.getElementById("searchModal").hidden = true; });
+  document.getElementById("btnCloseSearch").addEventListener("click", () => {
+    document.getElementById("searchModal").hidden = true;
+    if (window.__searchTrigger && typeof window.__searchTrigger.focus === "function") try { window.__searchTrigger.focus(); } catch (_) {}
+  });
   document.getElementById("globalSearchInput").addEventListener("input", (e) => runGlobalSearch(e.target.value));
   document.getElementById("globalSearchInput").addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") {
@@ -4680,16 +4867,44 @@
 
   document.addEventListener("keydown", (e) => {
     const inField = /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || "");
+    // Audit #18: Tab focus trap inside topmost visible modal overlay
+    if (e.key === "Tab") {
+      const openModal = Array.from(document.querySelectorAll(".modal-overlay:not([hidden])")).pop();
+      if (openModal) {
+        const focusables = Array.from(openModal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+          .filter((el) => el.offsetParent !== null);
+        if (focusables.length) {
+          const first = focusables[0], last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      }
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
+      window.__searchTrigger = document.activeElement;
       document.getElementById("searchModal").hidden = false;
       ensureShenlunDocsLoaded().catch(() => {});
       runGlobalSearch("");
       setTimeout(() => document.getElementById("globalSearchInput").focus(), 40);
     } else if (e.key === "Escape") {
-      document.querySelectorAll(".modal-overlay").forEach((m) => (m.hidden = true));
-      closeDrawer();
-      if (state.focusMode) { state.focusMode = false; saveState(); applyThemeAndComfort(); }
+      // Single-layer Escape: close ONLY topmost open overlay/drawer before ever touching focusMode!
+      const openModals = Array.from(document.querySelectorAll(".modal-overlay:not([hidden])"));
+      if (openModals.length) {
+        const top = openModals[openModals.length - 1];
+        top.hidden = true;
+        if (top.id === "searchModal" && window.__searchTrigger && typeof window.__searchTrigger.focus === "function") {
+          try { window.__searchTrigger.focus(); } catch (_) {}
+        }
+        return;
+      }
+      const rail = document.getElementById("academyLeftRail");
+      if (rail && rail.classList.contains("open")) { closeDrawer(); return; }
+      if (state.focusMode) {
+        state.focusMode = false; saveState(); applyThemeAndComfort();
+        const fb = document.getElementById("btnFocusToggle");
+        if (fb) fb.textContent = "专注";
+      }
     } else if (!inField && e.key === "[" && state.view === "lectures" && state.subject === "xingce") {
       KG.toggleFocusMode();
     } else if (!document.getElementById("svgLightbox").hidden) {
@@ -5044,14 +5259,16 @@
       render();
     },
     setPitMod(m) {
-      if (state.pitMod === m && document.getElementById("pitfallsShell")) return;
+      if (state.pitMod === m && !state.pitTargetUid && document.getElementById("pitfallsShell")) return;
+      state.pitTargetUid = "";
       state.pitMod = m;
       saveState();
       if (state.view === "pitfalls" && document.getElementById("pitfallsShell")) { patchPitfallsPartial(); return; }
       render();
     },
     setPitFilter(f) {
-      if (state.pitFilter === f) return;
+      if (state.pitFilter === f && !state.pitTargetUid) return;
+      state.pitTargetUid = "";
       state.pitFilter = f;
       saveState();
       if (state.view === "pitfalls" && document.getElementById("pitfallsShell")) { patchPitfallsPartial(); return; }
@@ -5073,6 +5290,7 @@
       render();
     },
     setPitSev(lvl) {
+      state.pitTargetUid = "";
       state.pitSev = ["all", "high", "mid", "low"].includes(lvl) ? lvl : "all";
       state.pitHighOnly = state.pitSev === "high";
       saveState();
@@ -5084,6 +5302,7 @@
       KG.setPitSev(next);
     },
     setPitSearch(val) {
+      state.pitTargetUid = "";
       state.pitSearch = val;
       saveState();
       if (state.view === "pitfalls" && document.getElementById("pitfallsShell")) patchPitfallsPartial();
@@ -5221,6 +5440,8 @@
       p.endTime = en && parseTimeMins(en) > parseTimeMins(st) ? en : "";
       p.title = ti;
       p.cat = ca;
+      p.updatedAt = Date.now();
+      if (focusTimer.planId === id) { stopFocusTimer(); renderFocusCapsule(); }
       editingPlanId = null;
       saveState();
       render();
@@ -5260,6 +5481,7 @@
       state.deletedPlanIds[id] = Date.now();
       state.plans.splice(idx, 1);
       if (editingPlanId === id) editingPlanId = null;
+      if (focusTimer.planId === id) { stopFocusTimer(); renderFocusCapsule(); }
       saveState();
       render();
       showToast("已删除该条计划", {
@@ -5302,6 +5524,8 @@
       focusTimer.remainingSec = totalSec;
       focusTimer.endAt = Date.now() + totalSec * 1000;
       focusTimer.running = true;
+      focusTimer.sessionId = `fs_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      focusTimer.taskVer = Number(p.updatedAt || 0);
       startFocusTicker();
       renderFocusCapsule();
     },
@@ -5319,19 +5543,35 @@
     },
     finishFocusTimer() {
       if (!focusTimer.planId) return;
-      const elapsedSec = Math.max(60, focusTimer.totalSec - (focusTimer.running ? Math.max(0, Math.round((focusTimer.endAt - Date.now()) / 1000)) : focusTimer.remainingSec));
-      const mins = Math.max(1, Math.round(elapsedSec / 60));
-      const todayKey = toDateKey(new Date());
-      if (!state.focusLogs || typeof state.focusLogs !== "object") state.focusLogs = {};
-      state.focusLogs[todayKey] = Number(state.focusLogs[todayKey] || 0) + mins;
       const pid = focusTimer.planId;
-      const cur = Array.isArray(state.planLogs[todayKey]) ? state.planLogs[todayKey] : [];
+      const sessId = focusTimer.sessionId || `fs_${pid}_${focusTimer.endAt}`;
+      const pObj = (state.plans || []).find((x) => x.id === pid);
+      // Audit #14/#16: invalidate if task was deleted or edited since timer started!
+      if (!pObj || Number(pObj.updatedAt || 0) !== Number(focusTimer.taskVer || 0)) {
+        stopFocusTimer(); renderFocusCapsule();
+        showToast("原任务已修改或删除，已取消本次计时结算");
+        return;
+      }
+      const nowMs = Date.now();
+      const autoDone = focusTimer.running && nowMs >= focusTimer.endAt;
+      // Archive on scheduled end time (Beijing date) when auto-completed, preventing next-day rollover!
+      const archiveTs = autoDone ? focusTimer.endAt : nowMs;
+      const archiveKey = beijingDateKey(archiveTs);
+      const elapsedSec = autoDone ? focusTimer.totalSec : Math.max(60, focusTimer.totalSec - (focusTimer.running ? Math.max(0, Math.round((focusTimer.endAt - nowMs) / 1000)) : focusTimer.remainingSec));
+      const mins = Math.max(1, Math.round(elapsedSec / 60));
+      if (!state.focusSessions || typeof state.focusSessions !== "object") state.focusSessions = {};
+      if (!state.focusSessions[sessId]) {
+        state.focusSessions[sessId] = { dateKey: archiveKey, mins };
+        if (!state.focusLogs || typeof state.focusLogs !== "object") state.focusLogs = {};
+        state.focusLogs[archiveKey] = Number(state.focusLogs[archiveKey] || 0) + mins;
+      }
+      const cur = Array.isArray(state.planLogs[archiveKey]) ? state.planLogs[archiveKey] : [];
       if (!cur.includes(pid)) cur.push(pid);
-      state.planLogs[todayKey] = cur;
+      state.planLogs[archiveKey] = cur;
       stopFocusTimer();
       saveState();
       render();
-      showToast(`已完成专注 ${mins} 分钟并自动打卡`);
+      showToast(`已完成专注 ${mins} 分钟（记入 ${archiveKey}）并自动打卡`);
     },
     cancelFocusTimer() {
       stopFocusTimer();
@@ -5355,11 +5595,12 @@
       }
     },
     resetTodayPlans() {
-      const todayKey = toDateKey(new Date());
-      if (state.planLogs && state.planLogs[todayKey]) {
-        state.planLogs[todayKey] = [];
-        saveState();
-      }
+      const todayKey = beijingDateKey(Date.now());
+      if (!state.planLogs || typeof state.planLogs !== "object") state.planLogs = {};
+      if (!state.planResetTs || typeof state.planResetTs !== "object") state.planResetTs = {};
+      state.planLogs[todayKey] = [];
+      state.planResetTs[todayKey] = Date.now();
+      saveState();
       render();
       showToast("已重置今日打卡状态");
     },
@@ -5423,6 +5664,18 @@
       }
       const advEl = document.getElementById("slPaceAdvice");
       if (advEl) advEl.textContent = advice;
+      // Audit #27: sync 当前配速 badges immediately when sliders change!
+      document.querySelectorAll(".route-card").forEach((card) => {
+        const btn = card.querySelector(".route-apply-btn");
+        if (!btn) return;
+        const m = (btn.getAttribute("onclick") || "").match(/applySlRoute\('([^']+)'\)/);
+        const rk = m ? m[1] : "";
+        const preset = SL_ROUTE_PRESETS[rk];
+        const match = preset && Object.keys(preset.pace).every((k) => Number(state.slPace[k]) === Number(preset.pace[k]));
+        card.classList.toggle("is-applied", !!match);
+        btn.classList.toggle("btn-primary", !!match);
+        btn.textContent = match ? "✓ 当前配速" : "套用此动线";
+      });
     },
     resetSlPace() {
       const rk = ["A类", "B类", "C类"].includes(state.slSitPt) ? state.slSitPt : "A类";
@@ -5614,19 +5867,28 @@
       reader.onload = () => {
         try {
           const parsed = JSON.parse(String(reader.result || "{}"));
-          if (parsed && parsed.state) {
-            state = { ...defaultState, ...parsed.state };
-            saveState();
-            render();
-            showToast(`已恢复备份（收藏 ${Object.keys(state.bookmarks || {}).length} 条 · 已读 ${Object.keys(state.chapRead || {}).length} 章）`);
-          } else {
+          if (!parsed || !parsed.state || typeof parsed.state !== "object") {
             showToast("备份文件格式无效，请检查 JSON");
+            return;
           }
+          const bVer = Number(parsed.version || 0);
+          if (bVer && bVer > 5) {
+            showToast("备份版本过新，暂不支持直接导入");
+            return;
+          }
+          // Pre-import auto backup + cancel stale timer!
+          try { localStorage.setItem("kaogong_pre_import_bak", JSON.stringify(state)); } catch (_) {}
+          stopFocusTimer(); renderFocusCapsule();
+          state = { ...defaultState, ...parsed.state };
+          saveState();
+          render();
+          showToast(`已恢复备份（收藏 ${Object.keys(state.bookmarks || {}).length} 条 · 已读 ${Object.keys(state.chapRead || {}).length} 章）`);
         } catch (e) {
           showToast("备份文件读取失败，请检查 JSON 格式");
         }
       };
       reader.readAsText(file);
+      inputEl.value = "";
     },
     scrollToSec(id, ev) {
       ev.preventDefault();
@@ -5672,147 +5934,7 @@
       remote = typeof remoteRaw === "string" ? JSON.parse(remoteRaw) : remoteRaw;
     } catch (e) { return false; }
     if (!remote || typeof remote !== "object") return false;
-
-    // 1. Union planLogs per date so check-ins on phone & PC never overwrite each other
-    const mergedLogs = { ...(state.planLogs || {}) };
-    if (remote.planLogs && typeof remote.planLogs === "object") {
-      Object.entries(remote.planLogs).forEach(([dk, arr]) => {
-        if (!Array.isArray(arr)) return;
-        const set = new Set([...(Array.isArray(mergedLogs[dk]) ? mergedLogs[dk] : []), ...arr]);
-        mergedLogs[dk] = Array.from(set);
-      });
-    }
-
-    // 2. Merge pitMastery (max 0/1/2) & keep clearedPits compatible
-    const mergedPitMastery = { ...(state.pitMastery || {}) };
-    if (remote.pitMastery && typeof remote.pitMastery === "object") {
-      Object.entries(remote.pitMastery).forEach(([k, v]) => {
-        mergedPitMastery[k] = Math.max(Number(mergedPitMastery[k] || 0), Number(v || 0));
-      });
-    }
-    const mergedPits = { ...(state.clearedPits || {}) };
-    if (remote.clearedPits && typeof remote.clearedPits === "object") {
-      Object.entries(remote.clearedPits).forEach(([k, v]) => {
-        if (v) { mergedPits[k] = true; mergedPitMastery[k] = Math.max(Number(mergedPitMastery[k] || 0), 2); }
-      });
-    }
-    Object.entries(mergedPitMastery).forEach(([k, v]) => { mergedPits[k] = Number(v) === 2; });
-
-    // 2b. Merge customPits with delete tombstones
-    const mergedDelCp = { ...(state.deletedCustomPitIds || {}), ...(remote.deletedCustomPitIds || {}) };
-    const cpMap = new Map();
-    [...(Array.isArray(state.customPits) ? state.customPits : []), ...(Array.isArray(remote.customPits) ? remote.customPits : [])]
-      .forEach((cp) => { if (cp && cp.id && !mergedDelCp[cp.id]) cpMap.set(cp.id, cp); });
-
-    // 2c. Merge bookmarks & chapRead respecting deletion tombstones (newer timestamp wins)
-    const mergedDelBm = {};
-    [state.deletedBookmarks || {}, remote.deletedBookmarks || {}].forEach((src) => {
-      Object.entries(src).forEach(([k, v]) => { mergedDelBm[k] = Math.max(Number(mergedDelBm[k] || 0), Number(v || 0)); });
-    });
-    const mergedBookmarks = {};
-    const allBmKeys = new Set([...Object.keys(state.bookmarks || {}), ...Object.keys(remote.bookmarks || {})]);
-    allBmKeys.forEach((k) => {
-      const lb = state.bookmarks && state.bookmarks[k];
-      const rb = remote.bookmarks && remote.bookmarks[k];
-      const pick = (rb && (!lb || Number(rb.addedAt || 0) > Number(lb.addedAt || 0))) ? rb : lb;
-      if (pick && (!mergedDelBm[k] || Number(pick.addedAt || 0) > mergedDelBm[k])) mergedBookmarks[k] = pick;
-    });
-
-    const mergedDelCr = {};
-    [state.deletedChapRead || {}, remote.deletedChapRead || {}].forEach((src) => {
-      Object.entries(src).forEach(([k, v]) => { mergedDelCr[k] = Math.max(Number(mergedDelCr[k] || 0), Number(v || 0)); });
-    });
-    const mergedChapRead = {};
-    const allCrKeys = new Set([...Object.keys(state.chapRead || {}), ...Object.keys(remote.chapRead || {})]);
-    allCrKeys.forEach((k) => {
-      const lv = state.chapRead && state.chapRead[k];
-      const rv = remote.chapRead && remote.chapRead[k];
-      const lt = lv ? (Number(lv) > 1000 ? Number(lv) : 1) : 0;
-      const rt = rv ? (Number(rv) > 1000 ? Number(rv) : 1) : 0;
-      const best = Math.max(lt, rt);
-      if (best > 0 && (!mergedDelCr[k] || best > mergedDelCr[k])) mergedChapRead[k] = best === 1 ? true : best;
-    });
-
-    // 2d. Merge 选岗 favs (with 30-day delete tombstones) & profile (newer timestamp wins)
-    const mergedDelXg = {};
-    [state.deletedXgFavs || {}, remote.deletedXgFavs || {}].forEach((src) => {
-      Object.entries(src).forEach(([k, v]) => { mergedDelXg[k] = Math.max(Number(mergedDelXg[k] || 0), Number(v || 0)); });
-    });
-    const mergedXgFavTs = {};
-    const allXgIds = new Set([
-      ...(Array.isArray(state.xgFavs) ? state.xgFavs : []),
-      ...(Array.isArray(remote.xgFavs) ? remote.xgFavs : []),
-    ]);
-    const mergedXgFavs = [];
-    allXgIds.forEach((id) => {
-      if (!id) return;
-      const lt = (state.xgFavTs && state.xgFavTs[id]) ? Number(state.xgFavTs[id]) : ((Array.isArray(state.xgFavs) && state.xgFavs.includes(id)) ? 1 : 0);
-      const rt = (remote.xgFavTs && remote.xgFavTs[id]) ? Number(remote.xgFavTs[id]) : ((Array.isArray(remote.xgFavs) && remote.xgFavs.includes(id)) ? 1 : 0);
-      const best = Math.max(lt, rt);
-      if (best > 0 && (!mergedDelXg[id] || best > mergedDelXg[id])) {
-        mergedXgFavs.push(id);
-        mergedXgFavTs[id] = best;
-      }
-    });
-    const localXgTs = Number(state.xgUpdatedAt || 0);
-    const remoteXgTs = Number(remote.xgUpdatedAt || 0);
-    const mergedXgProfile = (remote.xgProfile && (!state.xgProfile || remoteXgTs > localXgTs))
-      ? { ...(state.xgProfile || {}), ...remote.xgProfile }
-      : (state.xgProfile ? { ...(remote.xgProfile || {}), ...state.xgProfile } : (remote.xgProfile || null));
-    const mergedXgUpdatedAt = Math.max(localXgTs, remoteXgTs);
-    const mergedFocus = { ...(state.focusLogs || {}) };
-    if (remote.focusLogs && typeof remote.focusLogs === "object") {
-      Object.entries(remote.focusLogs).forEach(([dk, v]) => {
-        mergedFocus[dk] = Math.max(Number(mergedFocus[dk] || 0), Number(v || 0));
-      });
-    }
-
-    // 3. Max mastery level per card
-    const mergedMastery = { ...(state.kpMastery || {}) };
-    if (remote.kpMastery && typeof remote.kpMastery === "object") {
-      Object.entries(remote.kpMastery).forEach(([k, v]) => {
-        mergedMastery[k] = Math.max(Number(mergedMastery[k] || 0), Number(v || 0));
-      });
-    }
-
-    // 4. Merge plans by id respecting delete tombstones so deleted plans never resurrect
-    const mergedDelPlans = { ...(state.deletedPlanIds || {}), ...(remote.deletedPlanIds || {}) };
-    const planMap = new Map();
-    (Array.isArray(state.plans) ? state.plans : []).forEach((p) => { if (p && p.id && !mergedDelPlans[p.id]) planMap.set(p.id, p); });
-    (Array.isArray(remote.plans) ? remote.plans : []).forEach((p) => { if (p && p.id && !mergedDelPlans[p.id]) planMap.set(p.id, p); });
-
-    const mergedLastRead = (remote.lastRead && (!state.lastRead || Number(remote.lastRead.updatedAt || 0) > Number(state.lastRead.updatedAt || 0)))
-      ? remote.lastRead
-      : state.lastRead;
-
-    state = {
-      ...state,
-      examDate: remote.examDate || state.examDate || "2027-03-14",
-      targetAcc: { ...state.targetAcc, ...(remote.targetAcc || {}) },
-      pace: { ...state.pace, ...(remote.pace || {}) },
-      theme: remote.theme || state.theme,
-      tintMode: remote.tintMode || state.tintMode,
-      szTopicId: remote.szTopicId || state.szTopicId,
-      lastRead: mergedLastRead || null,
-      plans: Array.from(planMap.values()),
-      deletedPlanIds: mergedDelPlans,
-      planLogs: mergedLogs,
-      focusLogs: mergedFocus,
-      clearedPits: mergedPits,
-      pitMastery: mergedPitMastery,
-      customPits: Array.from(cpMap.values()),
-      deletedCustomPitIds: mergedDelCp,
-      bookmarks: mergedBookmarks,
-      deletedBookmarks: mergedDelBm,
-      chapRead: mergedChapRead,
-      deletedChapRead: mergedDelCr,
-      xgFavs: mergedXgFavs,
-      xgFavTs: mergedXgFavTs,
-      deletedXgFavs: mergedDelXg,
-      xgProfile: mergedXgProfile,
-      xgUpdatedAt: mergedXgUpdatedAt,
-      kpMastery: mergedMastery,
-    };
+    state = mergeIntoDisk(remote, state);
     saveState(true);
     return true;
   }
@@ -5918,7 +6040,14 @@
             <label class="auth-field">新密码（4 位及以上）<input type="password" id="authNewPw" minlength="4" maxlength="64" autocomplete="new-password" required /></label>
             <button type="submit" class="btn btn-primary">确认修改密码</button>
           </form>` : ""}
-        <p class="auth-hint" style="margin-top:12px;">计划、打卡记录、避坑已掌握进度、讲义阅读进度与考情目标均会自动云同步（手机/电脑多端取并集，互不覆盖）。</p>`;
+        <p class="auth-hint" style="margin-top:12px;">计划、打卡记录、避坑已掌握进度、讲义阅读进度与考情目标均会自动云同步（多端按时间戳与墓碑合并，互不覆盖）。</p>
+        <div class="auth-backup-box">
+          <div style="font-size:12.2px;font-weight:700;color:var(--text-secondary);">本地 JSON 备份</div>
+          <div class="auth-backup-row">
+            <button type="button" class="btn btn-sm" onclick="KG.exportBackup()">导出备份 JSON</button>
+            <label class="btn btn-sm" style="cursor:pointer;">导入备份 JSON<input type="file" accept=".json,application/json" style="display:none;" onchange="KG.importBackup(this)" /></label>
+          </div>
+        </div>`;
       return;
     }
 
@@ -5937,8 +6066,15 @@
         </label>
         ${auth.error ? `<div class="auth-err">${escHtml(auth.error)}</div>` : ""}
         <button type="submit" class="btn btn-primary" style="height:40px;margin-top:2px;" ${auth.busy ? "disabled" : ""}>${auth.busy ? "处理中…" : (auth.mode === "register" ? "注册并开启云同步" : "登录并同步进度")}</button>
-        <p class="auth-hint">登录后保持 30 天免密状态；无需邮箱手机，适合几个人内部多端同步使用。</p>
-      </form>`;
+        <p class="auth-hint">登录后保持 30 天免密状态；未登录也可使用下方本地 JSON 备份。</p>
+      </form>
+      <div class="auth-backup-box">
+        <div style="font-size:12.2px;font-weight:700;color:var(--text-secondary);">游客本地数据备份（无需登录）</div>
+        <div class="auth-backup-row">
+          <button type="button" class="btn btn-sm" onclick="KG.exportBackup()">导出备份 JSON</button>
+          <label class="btn btn-sm" style="cursor:pointer;">导入备份 JSON<input type="file" accept=".json,application/json" style="display:none;" onchange="KG.importBackup(this)" /></label>
+        </div>
+      </div>`;
   }
 
   window.KG_AUTH = {
@@ -5968,16 +6104,27 @@
         auth.updatedAt = Number(data.updatedAt || 0);
         auth.revision = Number(data.revision || 0);
         auth.busy = false;
+        // Audit #04: isolate local storage per account so switching users never mixes data!
+        const uid = String((data.user && (data.user.id || data.user.username)) || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+        if (uid) {
+          try {
+            const legacyGuest = localStorage.getItem(LS_KEY);
+            if (legacyGuest && !localStorage.getItem("kaogong_handbook_legacy_bak")) {
+              localStorage.setItem("kaogong_handbook_legacy_bak", legacyGuest);
+            }
+            localStorage.setItem(ACTIVE_USER_KEY, uid);
+          } catch (_) {}
+        }
+        state = loadState();
         if (data.state && data.state.kv) {
           auth.lastKv = { ...data.state.kv };
           smartMergeCloudState(data.state.kv[LS_KEY]);
-          render();
         }
-        // Push merged state back so local data before login is safely uploaded
+        render();
         await pushCloudState(false);
         setSyncDot("ok");
         renderAuthModal();
-        showToast(`欢迎 ${auth.user.username}，已开启云同步`);
+        showToast(`欢迎 ${auth.user.username}，已切换至独立云同步空间`);
       } catch (e) {
         auth.busy = false; auth.error = "网络异常，请稍后重试"; renderAuthModal();
       }
@@ -5985,9 +6132,13 @@
     async logout() {
       try { await apiFetch("/api/auth/logout", { method: "POST" }); } catch (e) {}
       auth.user = null; auth.showPwForm = false; auth.lastKv = {};
+      try { localStorage.removeItem(ACTIVE_USER_KEY); } catch (_) {}
+      stopFocusTimer(); renderFocusCapsule();
+      state = loadState();
       setSyncDot("idle");
+      render();
       renderAuthModal();
-      showToast("已退出登录（本地数据仍保留）");
+      showToast("已退出登录（已切回独立游客空间，账号数据已隔离保存）");
     },
     async syncNow() {
       await pullCloudState(true);
@@ -6066,18 +6217,49 @@
   render();
   initCloudAuthSession();
 
-  // Save reading scroll progress gently for cross-device resume pill
+  // Audit #01/#05/#06: Cross-tab storage sync + canonical per-chapter scroll tracking under READ_KEY!
+  window.addEventListener("storage", (e) => {
+    if (e.key === getActiveLsKey() && e.newValue) {
+      try {
+        const incoming = JSON.parse(e.newValue);
+        if (incoming && typeof incoming === "object") {
+          state = mergeIntoDisk(incoming, state);
+          if (state.view === "plan" || state.view === "pitfalls") render();
+        }
+      } catch (_) {}
+    }
+  });
+
+  function currentReadKey() {
+    if (state.view !== "lectures" || state.subject !== "xingce" || state.lens === "gallery") return "";
+    if (state.lens === "shizheng") return `xc:zhengzhi:sz:${state.szTopicId || ""}`;
+    if (state.lens === "gongji") return `xc:changshi:gj:${state.csExtraId || ""}`;
+    return `xc:${state.modId}:ch:${state.chapterIdx}`;
+  }
+
   window.addEventListener("scroll", () => {
-    if (state.view !== "lectures" || state.subject !== "xingce") return;
+    const rk = currentReadKey();
+    if (!rk) return;
     const now = Date.now();
-    if (now - lastScrollSaveTs < 1500) return;
+    if (now - lastScrollSaveTs < 1200) return;
     lastScrollSaveTs = now;
     const maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     const pct = Math.max(0, Math.min(100, Math.round((window.scrollY / maxS) * 100)));
-    if (state.lastRead && pct >= 5) {
+    try {
+      const map = JSON.parse(localStorage.getItem(READ_KEY) || "{}");
+      map[rk] = { pct, y: Math.round(window.scrollY), updatedAt: now };
+      localStorage.setItem(READ_KEY, JSON.stringify(map));
+    } catch (_) {}
+    if (
+      state.lastRead && pct >= 5 &&
+      state.lastRead.modId === state.modId &&
+      state.lastRead.lens === state.lens &&
+      ((state.lens === "read" && Number(state.lastRead.chapterIdx) === Number(state.chapterIdx)) ||
+       (state.lens === "shizheng" && state.lastRead.szTopicId === state.szTopicId) ||
+       (state.lens === "gongji" && state.lastRead.csExtraId === state.csExtraId))
+    ) {
       state.lastRead.pct = pct;
       state.lastRead.updatedAt = now;
-      try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
     }
   }, { passive: true });
 
