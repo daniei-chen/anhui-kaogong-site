@@ -5,7 +5,7 @@
   const PROFILE_KEY = "kg_xg_profile_v4";
   const FAV_KEY = "kg_xg_favs_v1";
   const PAGE_SIZE = 18;
-  const DATA_VER = "25.0";
+  const DATA_VER = "25.1";
 
   const MAJOR_CHIPS = [
     { label: "计算机", keys: ["计算机", "软件", "网络", "信息安全", "大数据", "人工智能", "物联网", "电子信息", "通信"] },

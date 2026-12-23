@@ -1,7 +1,7 @@
-/* Anhui Kaogong V25.0 — Atomic Versioned Service Worker */
+/* Anhui Kaogong V25.1 — Atomic Versioned Service Worker */
 const CACHE_PREFIX = "anhui-kaogong-";
-const CACHE_NAME = `${CACHE_PREFIX}v250`;
-const VER = "25.0";
+const CACHE_NAME = `${CACHE_PREFIX}v251`;
+const VER = "25.1";
 const CORE_ASSETS = [
   "/",
   "/manifest.json",

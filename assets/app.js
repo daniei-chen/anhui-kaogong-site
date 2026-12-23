@@ -26,7 +26,7 @@
     meta: { title: "申论全量公文/应用文蓝图（含全部小分支）", count: 62, cats: [] },
     docs: [],
   };
-  const V_TAG = "25.0";
+  const V_TAG = "25.1";
   const _scriptCache = {};
   function loadScriptOnce(src) {
     if (_scriptCache[src]) return _scriptCache[src];
@@ -4286,6 +4286,7 @@
             title: `${ci.code} ${ci.title}`,
             action: () => {
               document.getElementById("searchModal").hidden = true;
+              window.__pendingRefCardId = ci.id;
               setView("lectures", { subject: "xingce", modId: m.id, chapterIdx: clampChapterIdx(m.id, mappedChap), lens: "read" });
               requestAnimationFrame(() => {
                 const dr = document.getElementById("chapRefDrawer");
@@ -4625,8 +4626,18 @@
           if (b.dataset.mcLetter === ans) b.classList.add("is-correct");
         });
         if (picked !== ans) mcOpt.classList.add("is-wrong");
+        item.dataset.mcDone = "1";
+        item.dataset.mcRight = picked === ans ? "1" : "0";
         const exp = item.querySelector(".kp-mc-exp");
         if (exp) exp.hidden = false;
+        const cardWrap = item.closest(".kp-dl-sec, .kp-article-card") || document;
+        const scoreEl = cardWrap.querySelector(".kp-mc-score");
+        if (scoreEl) {
+          const allItems = Array.from(cardWrap.querySelectorAll(".kp-mc-item"));
+          const doneCnt = allItems.filter((x) => x.dataset.mcDone === "1").length;
+          const okCnt = allItems.filter((x) => x.dataset.mcRight === "1").length;
+          scoreEl.textContent = `完成进度：${doneCnt} / ${allItems.length}${doneCnt > 0 ? ` · 答对 ${okCnt} 题` : ""}`;
+        }
       }
       return;
     }
@@ -5075,12 +5086,21 @@
       } else {
         setView("lectures", { subject: "xingce", modId: lr.modId || "ziliao", chapterIdx: Number(lr.chapterIdx || 0), lens: "read" });
       }
-      if (lr.pct && lr.pct > 5) {
-        setTimeout(() => {
+      setTimeout(() => {
+        try {
+          const rMap = JSON.parse(localStorage.getItem(READ_KEY) || "{}");
+          const rk = currentReadKey();
+          const saved = rk && rMap[rk];
           const maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-          window.scrollTo({ top: Math.round((lr.pct / 100) * maxS), behavior: "smooth" });
-        }, 260);
-      }
+          const targetY = (saved && saved.y > 40) ? saved.y : ((lr.pct && lr.pct > 5) ? Math.round((lr.pct / 100) * maxS) : 0);
+          if (targetY > 40) window.scrollTo({ top: targetY, behavior: "smooth" });
+        } catch (_) {
+          if (lr.pct && lr.pct > 5) {
+            const maxS = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+            window.scrollTo({ top: Math.round((lr.pct / 100) * maxS), behavior: "smooth" });
+          }
+        }
+      }, 260);
     },
     dismissResumePill() {
       resumeDismissed = true;
@@ -6204,9 +6224,14 @@
         const cards = (pack.cards || []).filter((c) => Number(map[c.id]) === chapIdx);
         body.dataset.loaded = "1";
         body.innerHTML = cards.length
-          ? cards.map((c) => `<div class="kp-article-card" style="padding:12px 0;border-bottom:1px solid var(--border);"><h3 style="margin:0 0 8px;font-size:15.5px;">${escHtml(c.code)} ${c.title}</h3>${c.bodyHtml}</div>`).join("")
+          ? cards.map((c) => `<div class="kp-article-card" id="ref-card-${escHtml(c.id)}" style="padding:12px 0;border-bottom:1px solid var(--border);"><h3 style="margin:0 0 8px;font-size:15.5px;">${escHtml(c.code)} ${c.title}</h3>${c.bodyHtml}</div>`).join("")
           : `<div class="chap-ref-loading">本章暂无额外配套卡片。</div>`;
         enhanceHandbookContent();
+        if (window.__pendingRefCardId) {
+          const targetEl = document.getElementById(`ref-card-${window.__pendingRefCardId}`);
+          window.__pendingRefCardId = "";
+          if (targetEl) setTimeout(() => targetEl.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+        }
       }).catch(() => {
         body.innerHTML = `<div class="chap-ref-loading">加载失败，请稍后重试。</div>`;
       });
