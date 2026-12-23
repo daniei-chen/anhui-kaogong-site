@@ -5,7 +5,7 @@
   const PROFILE_KEY = "kg_xg_profile_v4";
   const FAV_KEY = "kg_xg_favs_v1";
   const PAGE_SIZE = 18;
-  const DATA_VER = "25.1";
+  const DATA_VER = "25.2";
 
   const MAJOR_CHIPS = [
     { label: "计算机", keys: ["计算机", "软件", "网络", "信息安全", "大数据", "人工智能", "物联网", "电子信息", "通信"] },
@@ -578,27 +578,38 @@
 
   function renderTopControlDeck(yrCompare) {
     const y26 = yrCompare[2026], y25 = yrCompare[2025], y24 = yrCompare[2024];
-    const pctDelta = (a, b) => (b > 0 && a > 0) ? `${a >= b ? "+" : ""}${Math.round((a / b - 1) * 100)}%` : "—";
     const fmtAvgR = (d) => d.rHc > 0 ? `${(d.rSum / d.rHc).toFixed(1)}:1` : "—";
     const fmtAvgL = (d) => d.lCnt > 0 ? (d.lSum / d.lCnt).toFixed(1) : "—";
+    const deltaChip = (cur, prev) => {
+      if (!prev || prev <= 0) return "";
+      const pct = Math.round(((cur - prev) / prev) * 100);
+      if (pct === 0) return `<span class="xg-delta is-flat">持平</span>`;
+      return `<span class="xg-delta ${pct > 0 ? "is-up" : "is-down"}">${pct > 0 ? "扩 +" : "缩 "}${pct}%</span>`;
+    };
     const curYr = FILTER.year;
     return `
       <section class="xg-top-deck" aria-label="考试与年份切换">
-        <div class="xg-deck-row">
-          <div class="xg-exam-seg" role="tablist" aria-label="考试类型">
-            <button type="button" class="xg-seg-btn ${FILTER.exam === "0" ? "active" : ""}" data-xg-exam="0">安徽省考 <small>百分制 · 12,009岗</small></button>
-            <button type="button" class="xg-seg-btn ${FILTER.exam === "1" ? "active" : ""}" data-xg-exam="1">事业单位联考 <small>300分制 · 9,676岗</small></button>
+        <div class="xg-deck-controls">
+          <div class="xg-seg-exam" role="tablist" aria-label="考试类型">
+            <button type="button" class="xg-seg-btn ${FILTER.exam === "0" ? "active" : ""}" data-xg-exam="0">
+              <span>安徽省考</span>
+              <small>12,009 岗 · 百分制</small>
+            </button>
+            <button type="button" class="xg-seg-btn ${FILTER.exam === "1" ? "active" : ""}" data-xg-exam="1">
+              <span>事业单位联考</span>
+              <small>9,676 岗 · 300分制</small>
+            </button>
           </div>
-          <div class="xg-yr-pills" role="tablist" aria-label="筛选年份">
+          <div class="xg-seg-year" role="tablist" aria-label="筛选年份">
             ${[["2026", "2026 年"], ["2025", "2025 年"], ["2024", "2024 年"], ["all", "三年合看"]].map(([v, lbl]) => `
               <button type="button" class="xg-yr-pill ${curYr === v ? "active" : ""}" data-xg-year="${v}">${lbl}</button>
             `).join("")}
           </div>
         </div>
-        <div class="xg-yr-cards">
+        <div class="xg-yr-compare-grid">
           ${[
-            { y: 2026, d: y26, tag: "默认", cmp: pctDelta(y26.hc, y25.hc), cmpLbl: "较25" },
-            { y: 2025, d: y25, tag: "对照", cmp: pctDelta(y25.hc, y24.hc), cmpLbl: "较24" },
+            { y: 2026, d: y26, tag: "默认", cmp: deltaChip(y26.hc, y25.hc), cmpLbl: "较25" },
+            { y: 2025, d: y25, tag: "对照", cmp: deltaChip(y25.hc, y24.hc), cmpLbl: "较24" },
             { y: 2024, d: y24, tag: "基线", cmp: "", cmpLbl: "往年基准" },
           ].map((c) => `
             <button type="button" class="xg-yr-card ${curYr === String(c.y) ? "is-active" : ""}" data-xg-year="${c.y}">
@@ -924,7 +935,7 @@
         <div class="xg-jc-flags">${flags.join("")}</div>
         <div class="xg-jc-diag">
           <span>${esc(diag)}</span>
-          <button type="button" class="ed-text-link xg-detail-btn" data-xg-open-idx="${idx}" aria-label="查看 ${esc(DATA.depts[r[4]])} ${esc(r[5])} 详情">详情与3年追踪 →</button>
+          <button type="button" class="ed-text-link xg-jc-more xg-detail-btn" data-xg-open-idx="${idx}" aria-label="查看 ${esc(DATA.depts[r[4]])} ${esc(r[5])} 详情">详情与3年追踪 →</button>
         </div>
       </article>`;
   }

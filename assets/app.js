@@ -26,7 +26,7 @@
     meta: { title: "申论全量公文/应用文蓝图（含全部小分支）", count: 62, cats: [] },
     docs: [],
   };
-  const V_TAG = "25.1";
+  const V_TAG = "25.2";
   const _scriptCache = {};
   function loadScriptOnce(src) {
     if (_scriptCache[src]) return _scriptCache[src];
