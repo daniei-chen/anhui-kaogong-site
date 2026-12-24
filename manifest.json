@@ -1,12 +1,15 @@
 {
+  "id": "/",
   "name": "安徽公考备考",
   "short_name": "安徽公考",
   "description": "考情分析 · 模块讲义 · 避坑指南 · 选岗决策 · 计划打卡",
-  "start_url": "./",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#FBFBFD",
   "theme_color": "#FFFFFF",
   "lang": "zh-CN",
+  "categories": ["education", "productivity"],
   "icons": [
     {
       "src": "./assets/icon-192.png",

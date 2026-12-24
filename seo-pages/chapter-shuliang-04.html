@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第四章 压轴拉分母题：排列组合全谱系、概率赛制、最值与循环赛树 - 数量关系｜安徽公考备考</title>
+  <meta name="description" content="数量关系·第四章 压轴拉分母题：排列组合全谱系、概率赛制、最值与循环赛树：本章囊括安徽省考 排列组合 11 题 + 概率 9 题 + 最值 6 题 及 2027 国考三大杀手题（副省 Q76 13.6% 、副省 Q79 15.0% 、执法 Q75 7.9% ）。掌握本章补全的 插板三型、错位排列、环形排列、平均分组消序、多集合反向构造、二项分布与赛制…" />
+  <link rel="canonical" href="https://anhui.kaogong.art/seo-pages/chapter-shuliang-04.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:title" content="第四章 压轴拉分母题：排列组合全谱系、概率赛制、最值与循环赛树 - 数量关系｜安徽公考备考" />
+  <meta property="og:description" content="数量关系·第四章 压轴拉分母题：排列组合全谱系、概率赛制、最值与循环赛树：本章囊括安徽省考 排列组合 11 题 + 概率 9 题 + 最值 6 题 及 2027 国考三大杀手题（副省 Q76 13.6% 、副省 Q79 15.0% 、执法 Q75 7.9% ）。掌握本章补全的 插板三型、错位排列、环形排列、平均分组消序、多集合反向构造、二项分布与赛制…" />
+  <meta property="og:url" content="https://anhui.kaogong.art/seo-pages/chapter-shuliang-04.html" />
+  <style>
+    body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-width:860px;margin:0 auto;padding:24px 18px;color:#18181B;line-height:1.75}
+    nav.breadcrumb{font-size:13px;color:#6b7280;margin-bottom:16px}
+    nav.breadcrumb a{color:#2563EB;text-decoration:none}
+    h1{font-size:24px;line-height:1.4;margin:8px 0 16px}
+    h2{font-size:18px;margin:24px 0 10px}
+    table{border-collapse:collapse;width:100%;font-size:14px}
+    th,td{border:1px solid #e5e7eb;padding:8px;text-align:left}
+    .meta{color:#6b7280;font-size:13px}
+    .deep{margin:28px 0;padding:14px 16px;background:#f3f4f6;border-radius:10px}
+    .deep a{color:#2563EB;text-decoration:none;font-weight:600}
+    article ul,article ol{padding-left:22px}
+  </style>
+</head>
+<body>
+  <nav class="breadcrumb"><a href="https://anhui.kaogong.art/">首页</a> / <a href="https://anhui.kaogong.art/seo-pages/index.html">静态教材索引</a> / 数量关系</nav>
+  <article>
+
+    <h1>第四章 压轴拉分母题：排列组合全谱系、概率赛制、最值与循环赛树</h1>
+    <p class="meta">数量关系 ｜ 安徽 Q31–45（15 题）｜国考 10–15 题 ｜ 目标用时 15 分钟（挑 6–8 题） ｜ 目标正确率 80%+（所做题）</p>
+    <p>四步选法决策树 + P-t/v-t 图像面积秒杀 + 单位正方几何概型 + 15 分钟分级挑题</p>
+
+    <section>
+      <h2>导读与核心脉络</h2>
+      <p>本章囊括安徽省考 <strong>排列组合 11 题 + 概率 9 题 + 最值 6 题</strong> 及 2027 国考三大杀手题（副省 Q76 <code>13.6%</code>、副省 Q79 <code>15.0%</code>、执法 Q75 <code>7.9%</code>）。掌握本章补全的<strong>插板三型、错位排列、环形排列、平均分组消序、多集合反向构造、二项分布与赛制胜率、固定一人法</strong>，即可化杀手为拉分神器！</p>
+    </section>
+
+    <section>
+      <h2>4.1 排列组合五大进阶模型全谱系 &amp;amp; 2027 Q76 状态倍增链</h2>
+      <div class="web-svg-card" data-svg-id="shuliang_fig4_1" title="点击放大全屏查看图解"><div class="web-svg-head"><span>图解 4.1｜排列组合五大模型速查 &amp;amp; 2027 副省 Q76 乒乓球 6 组状态倍增链（2⁶ = 64）</span><span class="svg-zoom-hint">点击放大 ↗</span></div><div class="web-svg-body"></div></div>
+<div class="web-svg-card" data-svg-id="shuliang_fig4_4" title="点击放大全屏查看图解"><div class="web-svg-head"><span>图解 4.4｜重点专题：排列组合五大进阶模型图谱（插板三型 / 捆绑 / 插空 / 错位 D₁–D₅ / 环形与消序）</span><span class="svg-zoom-hint">点击放大 ↗</span></div><div class="web-svg-body"></div></div>
+<div class="table-scroll"><table><thead><tr><th class="left">经典模型</th><th class="left">适用特征词（一眼识别）</th><th class="left">秒杀公式与高危边界提醒</th></tr></thead><tbody><tr><td class="left"><strong>1. 捆绑法</strong></td><td class="left">若干元素<strong>必须相邻 / 挨在一起</strong></td><td class="left">① 捆成 1 个大元素与其余元素排列；② <strong>× 捆绑内部全排列 <span class="math">Akk</span></strong>（切忌漏乘内排！）</td></tr><tr><td class="left"><strong>2. 插空法</strong></td><td class="left">若干元素<strong>互不相邻 / 不能挨着</strong></td><td class="left">① 先排其余 <span class="math">n</span> 个无限制元素；② 从生成的 <strong><span class="math">(n+1)</span> 个空位</strong>选位置插入（若首尾不能插，则仅剩 <span class="math">n-1</span> 个空！）</td></tr><tr><td class="left"><strong>3. 插板法（三型！）</strong></td><td class="left"><span class="math">n</span> 个<strong>完全相同</strong>元素分给 <span class="math">m</span> 个不同对象</td><td class="left">• <strong>标准型（至少 1 个）</strong>：<strong><span class="math">Cn-1m-1</span></strong><br>• <strong>至少 <span class="math">k</span> 个型（<span class="math">k ≥  2</span>）</strong>：先每人发 <span class="math">(k-1)</span> 个，余下按标准型套 <strong><span class="math">Cn-m(k-1)-1m-1</span></strong><br>• <strong>允许为 0 型（任意分）</strong>：先<strong>借 <span class="math">m</span> 个</strong>再套 <strong><span class="math">Cn+m-1m-1</span></strong></td></tr><tr><td class="left"><strong>4. 错位排列 <span class="math">Dn</span></strong></td><td class="left"><span class="math">n</span> 个元素<strong>全都不在原来位置</strong>（信封/发帽/贴标签）</td><td class="left">必背前五项：<strong><span class="math">D1 = 0, D2 = 1, D3 = 2, D4 = 9, D5 = 44</span></strong>（递推 <span class="math">Dn = (n-1)(Dn-1+Dn-2)</span>）；<br>若“恰好 <span class="math">k</span> 人回原位，其余全错” ⇒ <strong><span class="math">Cnk  ·  Dn-k</span></strong>！</td></tr><tr><td class="left"><strong>5. 环形排列</strong></td><td class="left"><span class="math">n</span> 人围成一圆桌 / 项链坐排</td><td class="left">固定 1 人打破旋转对称：<strong><span class="math">An-1n-1 = (n-1)!</span></strong>（若翻转视为相同，如串珠手链，再 <strong><span class="math"> ÷  2</span></strong>）</td></tr><tr><td class="left"><strong>6. 平均分组消序</strong></td><td class="left"><span class="math">kn</span> 个<strong>不同</strong>元素均分为 <span class="math">k</span> 组</td><td class="left"><strong>无组名</strong>：分步选后必须 <strong><span class="math"> ÷  Akk</span></strong>；<strong>有组名（甲/乙/丙组）</strong>：<strong>绝不除 <span class="math">Akk</span></strong>！部分均分仅除以相等组数的阶乘</td></tr></tbody></table></div>
+<ul>
+<li><strong>混合约束排序铁律</strong>：题干同时出现“甲乙必须相邻”与“丙丁互不相邻”时，严格执行 <strong>先捆绑 → 再排无限制元素（含大捆） → 最后插空</strong>！</li>
+<li><strong>【2027 前沿预警 / 皖考迁移参考 · 副省 Q76（正确率 13.6%，答案 D）—— 乒乓球状态倍增链】</strong>：<code>10:10</code> 后甲以 <code>18:16</code> 获胜（共 14 球）。前 12 球每 2 球分 1 组（共 6 组）：任意组内若连赢 2 球则比赛提前结束，故每组必为“各赢 1 球”（<strong>2 种</strong>顺序），打成 <code>16:16</code>；第 13–14 球甲必连赢 2 球（<strong>1 种</strong>）。总过程数 <span class="math">= 26  ×  1 =</span> <strong><span class="math">64</span> 种</strong>（选 D）！</li>
+</ul>
+    </section>
+
+    <section>
+      <h2>4.2 概率全模型：古典/固定一人法 · 二项分布赛制 · 几何概型</h2>
+      <div class="web-svg-card" data-svg-id="shuliang_fig4_2" title="点击放大全屏查看图解"><div class="web-svg-head"><span>图解 4.2｜几何概型“单位正方形面积法”实解（2027 副省 Q79：全站仅 15.0%）</span><span class="svg-zoom-hint">点击放大 ↗</span></div><div class="web-svg-body"></div></div>
+<ol start="1">
+<li><strong>古典概型三招与“固定一人法”秒杀（提速 3 倍！）</strong>：</li>
+</ol>
+<ul>
+<li><strong>正难则反</strong>：遇“至少 1 个 / 不全相同”，先算 <strong><span class="math">1 - P(全部不满足)</span></strong>；摸球务必分清<strong>有放回（乘方）</strong>与<strong>无放回（分步分母减 1）</strong>。</li>
+<li><strong>固定一人法（同组/同排/相邻神技！）</strong>：别再写 <span class="math">Cnk</span> 硬算！先让甲随便占定 1 个位，只看剩余位置中合法位置占比：</li>
+<li>6 人随机两两组队（3 组），甲乙同组概率 <span class="math">= 1/(6-1) =</span> <strong><span class="math">1/5</span></strong>；</li>
+<li>8 座分两排各 4 座，甲乙同一排概率 <span class="math">= 3/(8-1) =</span> <strong><span class="math">3/7</span></strong>；</li>
+<li><span class="math">n</span> 人围圆桌，甲乙相邻概率 <span class="math">= 2/(n-1)</span>。</li>
+</ul>
+<ol start="2">
+<li><strong>独立重复试验（二项分布）与比赛胜率（三局两胜 / 五局三胜）</strong>：</li>
+</ol>
+<ul>
+<li><strong>二项分布通式</strong>：单次胜率 <span class="math">p</span>，独立重复 <span class="math">n</span> 次恰好成功 <span class="math">k</span> 次，<strong><span class="math">P = Cnk  ·  pk  ·  (1-p)n-k</span></strong>。</li>
+<li><strong>淘汰赛“末局必胜”铁律【高频重灾！】</strong>：</li>
+<li><strong>三局两胜制</strong>：甲以 <code>2:0</code> 胜 <span class="math">= p2</span>；甲以 <code>2:1</code> 胜（第 3 局必赢！）<span class="math">= [C21 p(1-p)] ×  p = 2p2(1-p)</span>；总胜率 <span class="math">= p2 + 2p2(1-p) = 3p2 - 2p3</span>。</li>
+<li><strong>五局三胜制</strong>：甲以 <code>3:1</code> 胜（<strong>第 4 局结束，前 3 局赢 2 局 + 第 4 局必赢！</strong>）<span class="math">= [C32 p2(1-p)] ×  p = 3p3(1-p)</span>，<strong>绝不可写成 <span class="math">C43 p3(1-p)</span>！</strong>（否则包含提前 <code>3:0</code> 结束的非法局！）。</li>
+<li><strong>五局三胜甲 <code>3:2</code> 胜</strong>：<span class="math">= [C42 p2(1-p)2] ×  p = 6p3(1-p)2</span>。</li>
+</ul>
+<ol start="3">
+<li><strong>【2027 前沿预警 / 皖考迁移参考 · 副省 Q79（正确率 15.0%，答案 D）—— 单位正方形几何概型】</strong>：<span class="math">a, b  ∈  (0,1)</span> 独立均匀随机，<span class="math">c = (a+b)/2</span>，求 <span class="math">∣a-c∣  ≤  0.1</span> 的概率。</li>
+</ol>
+<ul>
+<li><strong>秒杀</strong>：消去 <span class="math">c</span> 得 <span class="math">∣a-b∣  ≤  0.2</span>；在 <span class="math">[0,1] × [0,1]</span> 正方形内切掉左上与右下两个腰长 <span class="math">1 - 0.2 = 0.8</span> 的直角△ → <strong><span class="math">P = 1 - 0.82 = 0.36</span></strong>（选 D）。必背通式：<strong><span class="math">a,b ∈ (0,1)</span> 满足 <span class="math">∣a-b∣  ≤  k</span> 的概率恒为 <span class="math">1 - (1-k)2</span></strong>（如约会等时间问题同法秒解）！</li>
+</ul>
+    </section>
+
+    <section>
+      <h2>4.3 最值四大模型（含多集合反向构造）&amp;amp; 循环赛胜负树</h2>
+      <div class="web-svg-card" data-svg-id="shuliang_fig4_3" title="点击放大全屏查看图解"><div class="web-svg-head"><span>图解 4.3｜最值问题三大模型：最不利极限 +1 / 数列构造梯度 / 二次函数极值</span><span class="svg-zoom-hint">点击放大 ↗</span></div><div class="web-svg-body"></div></div>
+<div class="table-scroll"><table><thead><tr><th class="left">最值模型</th><th class="left">核心信号词</th><th class="left">标准化秒杀公式与取整铁律</th></tr></thead><tbody><tr><td class="left"><strong>1. 最不利构造（抽屉原理）</strong></td><td class="left">“至少抽多少个才能<strong>保证</strong>…”</td><td class="left"><strong>答案 = 最倒霉情况数 <span class="math">+ 1</span></strong>。先拿光所有<strong>无效废类</strong>，目标类各拿 <span class="math">(n-1)</span> 个（不足 <span class="math">n-1</span> 个全拿光），最后 <span class="math">+1</span></td></tr><tr><td class="left"><strong>2. 数列构造（和定求最值）</strong></td><td class="left">“最多的至多/至少”“第 <span class="math">k</span> 名最多/少”</td><td class="left">排序设 <span class="math">x</span> → 求最大则其余尽可能小（反之亦然）→ 求和解 <span class="math">x</span>。<br><strong>取整铁律</strong>：<strong>问至少向上取整</strong>（14.2→15）；<strong>问至多向下取整</strong>（14.8→14）！</td></tr><tr><td class="left"><strong>3. 多集合反向构造</strong></td><td class="left">“同时满足全部 <span class="math">k</span> 项条件的<strong>至少</strong>有多少人”</td><td class="left"><strong>必背公式</strong>：至少都满足 <span class="math">= max(0,&nbsp;∑ Ai - (k-1)U)</span>（等价于 <strong><span class="math">U - ∑(U - Ai)</span></strong>，即让不满足人数尽量互不重叠！结果 <span class="math"> ≤  0</span> 时取 <strong>0</strong>）</td></tr><tr><td class="left"><strong>4. 二次函数利润极值</strong></td><td class="left">调价致销量反向变动求最大利润</td><td class="left">列 <span class="math">Y = (a+kx)(b-mx)</span>，<strong>不展开！</strong> 令两括号为 0 得零点 <span class="math">x1, x2</span> → 对称轴 <strong><span class="math">x* = (x1+x2)/2</span></strong>（非整数时把左右相邻整数代入比较！）</td></tr></tbody></table></div>
+<ul>
+<li><strong>【2027 国考执法 Q75（正确率 7.9%，答案 A）—— 循环赛胜负树剪枝推导】</strong>：甲乙丙丁 4 人单循环（3 轮 6 场无平局），甲依次对乙、丙、丁。要求最终<strong>丁胜 <span class="math">&gt;</span> 甲胜</strong>且<strong>每轮后甲累计胜 <span class="math">&gt;</span> 丙累计胜</strong>。</li>
+<li><strong>剪枝秒解</strong>：第 1 轮（甲乙、丙丁）后甲 <span class="math">&gt;</span> 丙 ⇒ 必 <strong>甲胜乙、丁胜丙</strong>（甲1丁1丙0）；第 2 轮（甲丙、乙丁）若甲负丙则甲1丙1违规，故必 <strong>甲胜丙</strong>（甲2丙0）；为满足最终丁 <span class="math">&gt;</span> 甲（甲保底 2 胜），丁必须全胜拿到 3 胜 ⇒ 第 2 轮必 <strong>丁胜乙</strong>、第 3 轮必 <strong>丁胜甲</strong>！仅剩第 3 轮 <strong>乙 vs 丙</strong> 有 <strong>2 种</strong>胜负可能（选 A）！</li>
+</ul>
+    </section>
+
+    <section>
+      <h2>4.4 本章母题自检与干扰项反推（第 4 章）</h2>
+      <ul>
+<li><strong>自检 1（多集合反向构造）</strong>：100 人参加 3 项考核，通过 A、B、C 的分别有 85、80、75 人，问三项<strong>全部通过的至少</strong>有多少人？</li>
+<li><strong>正解速推</strong>：套公式 <span class="math">∑ Ai - (k-1)U = (85+80+75) - 2 ×  100 = 240 - 200 =</span> <strong><span class="math">40</span> 人</strong>（不通过人数 <span class="math">15+20+25=60</span>，互不重叠则剩 40 人全过）。</li>
+<li><strong>干扰项反推</strong>：若选项设 <strong>60 人</strong>，坑把“不通过人数总和”直接当答案的考生！</li>
+<li><strong>自检 2（错位排列 + 五局三胜）</strong>：① 5 封信装 5 个信封，<strong>恰好 2 封</strong>装对有多少种？② 五局三胜制中甲单局胜率 0.6，甲以 <code>3:1</code> 获胜概率是多少？</li>
+<li><strong>正解速推</strong>：① 先选 2 封装对再让剩 3 封全错：<span class="math">C52  ×  D3 = 10  ×  2 =</span> <strong><span class="math">20</span> 种</strong>；② 第 4 局必赢、前 3 局赢 2 局：<span class="math">C32  ×  0.62  ×  0.4  ×  0.6 = 3 ×  0.144 ×  0.6 =</span> <strong><span class="math">0.2592</span></strong>。</li>
+<li><strong>干扰项反推</strong>：② 中若选项设 <strong>0.3456</strong>（即 <span class="math">C43  ×  0.63  ×  0.4</span>），专门坑忘了“不能 <code>3:0</code> 提前结束比赛”的考生！</li>
+</ul>
+    </section>
+
+    <section>
+      <h2>4.5 第四章高频避坑清单（坑 30–40）</h2>
+      <div class="table-scroll"><table><thead><tr><th class="center">编号</th><th class="left">高危陷阱与设坑伪装</th><th class="left">考场一秒破坑铁律</th></tr></thead><tbody><tr><td class="center"><span class="pit-pill pit-v3">坑 30</span></td><td class="left"><span class="tag tag-rose">红线高危</span><strong>隔板法漏判“允许为 0”或“至少 <span class="math">k</span> 个”</strong>：不管条件直接硬套 <span class="math">Cn-1m-1</span>。</td><td class="left">允许 0 个：<strong>先借 <span class="math">m</span> 个</strong>用 <span class="math">Cn+m-1m-1</span>；至少 <span class="math">k</span> 个：先每人发 <span class="math">(k-1)</span> 个再套标准型！</td></tr><tr><td class="center"><span class="pit-pill pit-v3">坑 31</span></td><td class="left"><span class="tag tag-rose">红线高危</span><strong>平均分组忘除 / 误除 <span class="math">Akk</span></strong>：无组名均分忘了除，或有甲乙丙组名时却多除了 <span class="math">3!</span>。</td><td class="left"><strong>无组名均分必须 <span class="math"> ÷  Akk</span></strong>；只要题干给明确组名/去往不同地区，<strong>绝不除 <span class="math">Akk</span></strong>！</td></tr><tr><td class="center"><span class="pit-pill pit-v3">坑 32</span></td><td class="left"><span class="tag tag-rose">红线高危</span><strong>捆绑与插空混淆（或漏乘内排）</strong>：相邻题没乘捆内全排 <span class="math">Akk</span>，或不相邻误用捆绑。</td><td class="left"><strong>相邻捆绑（必乘内部 <span class="math">Akk</span>）</strong>、<strong>不相邻插空</strong>；两约束并存则“先捆、再排、最后插空”。</td></tr><tr><td class="center"><span class="pit-pill pit-v3">坑 33</span></td><td class="left"><span class="tag tag-teal">精度提醒</span><strong>插空法忽略首尾禁插限制</strong>：如路灯熄灭要求两端不能灭，仍插了 <span class="math">(n+1)</span> 个空。</td><td class="left">审清两端可否插入：自由插空用 <span class="math">(n+1)</span>；<strong>两端禁止时仅剩 <span class="math">(n-1)</span> 个空位</strong>！</td></tr><tr><td class="center"><span class="pit-pill pit-v3">坑 34</span></td><td class="left"><span class="tag tag-teal">精度提醒</span><strong>错位排列背错或漏选回原位</strong>：把 <span class="math">D4=9, D5=44</span> 混淆，或“恰好 <span class="math">k</span> 人对”忘乘 <span class="math">Cnk</span>。</td><td class="left">牢记 <strong><code>0, 1, 2, 9, 44</code></strong>（4 对应 9、5 对应 44）；恰好 <span class="math">k</span> 人对必写 <strong><span class="math">Cnk  ·  Dn-k</span></strong>。</td></tr><tr><td class="center"><span class="pit-pill pit-v3">坑 35</span></td><td class="left"><span class="tag tag-rose">红线高危</span><strong>多局赛制忽略“末局必胜”</strong>：五局三胜 <code>3:1</code> 错算成 <span class="math">C43 p3(1-p)</span>。</td><td class="left">多局制及 10:10 后领先 2 分制，<strong>最后一局必由胜方赢，前 <span class="math">(k-1)</span> 局绝不可提前达标结束</strong>！</td></tr><tr><td class="center"><span class="pit-pill pit-v3">坑 36</span></td><td class="left"><span class="tag tag-amber">高频偷换</span><strong>连续几何概型误用古典枚举</strong>：区间 <span class="math">(0,1)</span> 取数或约会相遇想用组合数数点。</td><td class="left">连续变量有无穷样本点，必建<strong>二维正方形坐标系</strong>算阴影面积占比！</td></tr><tr><td class="center"><span class="pit-pill pit-v3">坑 37</span></td><td class="left"><span class="tag tag-amber">高频偷换</span><strong>同组/同排概率强算排列组合</strong>：写 <span class="math">C82</span> 与 <span class="math">A88</span> 浪费 2 分钟还易算错。</td><td class="left">立刻切<strong>“固定一人法”</strong>：先定甲位，直接数剩 <span class="math">(N-1)</span> 空位中有几个合法位！</td></tr><tr><td class="center"><span class="pit-pill pit-v3">坑 38</span></td><td class="left"><span class="tag tag-rose">红线高危</span><strong>数列构造忽略“互不相等”或取整写反</strong>：算出 <span class="math"> ≥  14.2</span> 却四舍五入取 14。</td><td class="left">审清是否要求互异；<strong>问至少向上取整（14.2→15），问至多向下取整（14.8→14）</strong>！</td></tr><tr><td class="center"><span class="pit-pill pit-v3">坑 39</span></td><td class="left"><span class="tag tag-amber">高频偷换</span><strong>最不利抽屉漏算“无效类”</strong>：摸红蓝球保证 3 个同色，忘了把袋里白球全摸光。</td><td class="left">最倒霉时必须<strong>先摸光所有无效废类</strong> + 所有不足 <span class="math">(n-1)</span> 的类别，最后才 <span class="math">+1</span>！</td></tr><tr><td class="center"><span class="pit-pill pit-v3">坑 40</span></td><td class="left"><span class="tag tag-teal">精度提醒</span><strong>多集合反向得负未归零 / 二次函数乱四舍五入</strong>：算出 <span class="math">-5</span> 选错，或对称轴 <span class="math">4.5</span> 只试 5。</td><td class="left">多集合结果 <span class="math"> ≤  0</span> 取 <strong>0</strong>；二次函数对称轴非整数时<strong>必把左右两相邻整数都代入比大小</strong>！</td></tr></tbody></table></div>
+    </section>
+
+  </article>
+  <div class="deep">
+    <a href="https://anhui.kaogong.art/#lectures?mod=shuliang&amp;ch=4">前往交互版精读 / 练习此内容 →</a>
+  </div>
+</body>
+</html>

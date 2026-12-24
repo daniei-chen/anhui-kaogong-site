@@ -18,3 +18,6 @@ Thumbs.db
 desktop.ini
 *.swp
 *.tmp
+
+# Superseded by 64 lazy buckets under assets/xg_details/
+assets/xg_details.json

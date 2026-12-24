@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第一章 核心知识图谱与“四大模型归并”底层逻辑 - 资料分析｜安徽公考备考</title>
+  <meta name="description" content="资料分析·第一章 核心知识图谱与“四大模型归并”底层逻辑：资料分析看似公式繁多，但剥离掉经济、人口、能源等材料外衣后，底层只由 “四大基础模块 + 四大核心数学模型” 构成。高分选手的秘密不是死记 50 个二级结论，而是把所有衍生公式坍缩回最底层的数学结构，做到“忘不掉、推得快、不怕变体”。 图解 1.1｜资料分析“四大底层模型归并图…" />
+  <link rel="canonical" href="https://anhui.kaogong.art/seo-pages/chapter-ziliao-01.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:title" content="第一章 核心知识图谱与“四大模型归并”底层逻辑 - 资料分析｜安徽公考备考" />
+  <meta property="og:description" content="资料分析·第一章 核心知识图谱与“四大模型归并”底层逻辑：资料分析看似公式繁多，但剥离掉经济、人口、能源等材料外衣后，底层只由 “四大基础模块 + 四大核心数学模型” 构成。高分选手的秘密不是死记 50 个二级结论，而是把所有衍生公式坍缩回最底层的数学结构，做到“忘不掉、推得快、不怕变体”。 图解 1.1｜资料分析“四大底层模型归并图…" />
+  <meta property="og:url" content="https://anhui.kaogong.art/seo-pages/chapter-ziliao-01.html" />
+  <style>
+    body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-width:860px;margin:0 auto;padding:24px 18px;color:#18181B;line-height:1.75}
+    nav.breadcrumb{font-size:13px;color:#6b7280;margin-bottom:16px}
+    nav.breadcrumb a{color:#2563EB;text-decoration:none}
+    h1{font-size:24px;line-height:1.4;margin:8px 0 16px}
+    h2{font-size:18px;margin:24px 0 10px}
+    table{border-collapse:collapse;width:100%;font-size:14px}
+    th,td{border:1px solid #e5e7eb;padding:8px;text-align:left}
+    .meta{color:#6b7280;font-size:13px}
+    .deep{margin:28px 0;padding:14px 16px;background:#f3f4f6;border-radius:10px}
+    .deep a{color:#2563EB;text-decoration:none;font-weight:600}
+    article ul,article ol{padding-left:22px}
+  </style>
+</head>
+<body>
+  <nav class="breadcrumb"><a href="https://anhui.kaogong.art/">首页</a> / <a href="https://anhui.kaogong.art/seo-pages/index.html">静态教材索引</a> / 资料分析</nav>
+  <article>
+
+    <h1>第一章 核心知识图谱与“四大模型归并”底层逻辑</h1>
+    <p class="meta">资料分析 ｜ 安徽 Q106–125（20 题）｜国考 20 题 ｜ 目标用时 24 分钟 ｜ 目标正确率 90%+</p>
+    <p>四大底层模型 + 八大速算误差红线 + 顺差混合杠杆 + 选图三模型 + B/D 对称法则</p>
+
+    <section>
+      <h2>导读与核心脉络</h2>
+      <p>资料分析看似公式繁多，但剥离掉经济、人口、能源等材料外衣后，底层只由 <strong>“四大基础模块 + 四大核心数学模型”</strong> 构成。高分选手的秘密不是死记 50 个二级结论，而是把所有衍生公式坍缩回最底层的数学结构，做到“忘不掉、推得快、不怕变体”。</p>
+<div class="web-svg-card" data-svg-id="ziliao_fig1_1" title="点击放大全屏查看图解"><div class="web-svg-head"><span>图解 1.1｜资料分析“四大底层模型归并图谱”（一图打通全章公式）</span><span class="svg-zoom-hint">点击放大 ↗</span></div><div class="web-svg-body"></div></div>
+    </section>
+
+    <section>
+      <h2>1.1 四大核心模块全景公式表</h2>
+      对照速查表（共 13 项 · 点击收起/展开）<div class="table-scroll"><table><thead><tr><th class="left">模块分类</th><th class="left">核心题型</th><th class="left">标准公式 / 判别口诀</th><th class="left">高频考法与变形提示</th></tr></thead><tbody><tr><td class="left"><strong>一、基期与现期</strong></td><td class="left">基期量计算</td><td class="left">基期量 = 现期量 ÷ (1 + r)<br>基期量 = 现期量 − 增长量</td><td class="left">当 |r| ≤ 5% 用化除为乘；5% &lt; |r| ≤ 10% 用二阶修正；常考基期和差</td></tr><tr><td class="left"><strong>一、基期与现期</strong></td><td class="left">间隔基期与间隔倍数</td><td class="left"><span class="math">Bt-2 = At  ÷  (1+R)</span><br>间隔倍数 <span class="math">= 1+R = (1+r1)(1+r2)</span></td><td class="left">先算 <span class="math">R = r1 + r2 + r1 r2</span>，再降维成普通单期基期/倍数；问“多几倍”取 <span class="math">R</span></td></tr><tr><td class="left"><strong>一、基期与现期</strong></td><td class="left">现期量预测</td><td class="left">现期量 = 基期量 × (1 + r)<br>增量不变：<span class="math">A + n  ×  X</span>；增速不变：<span class="math">A  ×  (1+r)n</span></td><td class="left">注意“保持上年增量”等差、“保持上年增速”等比；连续多年累计用等差中项</td></tr><tr><td class="left"><strong>二、增长率</strong></td><td class="left">一般增长率</td><td class="left"><span class="math">r = 增长量  ÷  基期量 = (现期-基期)  ÷  基期</span><br><span class="math">= 增长量  ÷  (现期-增长量)</span></td><td class="left">“增长最多”比增量，“增长最快”比增速；有现期与增量切忌直接 <span class="math">X  ÷  A</span></td></tr><tr><td class="left"><strong>二、增长率</strong></td><td class="left">间隔增长率</td><td class="left"><span class="math">R = r1 + r2 + r1  ×  r2</span></td><td class="left">逆向：<span class="math">r2 = (R - r1)  ÷  (1 + r1)</span>；高危考法为“回落/提升 X 个百分点”求 <span class="math">r2</span></td></tr><tr><td class="left"><strong>二、增长率</strong></td><td class="left">混合增长率</td><td class="left">口诀：居中，偏向基期量大的一方<br>定量：十字交叉 / 盐水线段法</td><td class="left">累计=前期+当月；出口=进口+顺差；警惕现期替代基期倒挂</td></tr><tr><td class="left"><strong>二、增长率</strong></td><td class="left">年均增长率</td><td class="left"><span class="math">(1+r)n = 现期  ÷  基期</span><br>展开：<span class="math">1 + nr + (n(n-1))/2r2</span></td><td class="left">同 <span class="math">n</span> 直比现期/基期；五年规划及江苏考区注意基期是否前推一年</td></tr><tr><td class="left"><strong>二、增长量</strong></td><td class="left">现期增长量</td><td class="left">增长量 = 现期量 × <span class="math">r  ÷  (1+r)</span><br>百化分：<span class="math">r = +1/n  ⇒  A/(n+1)</span>；<span class="math">r = -1/n  ⇒  A/(n-1)</span></td><td class="left">比较口诀：“大大则大，一大一小看乘积（<span class="math">A  ×  r</span>）或倍数压制”</td></tr><tr><td class="left"><strong>二、增长量</strong></td><td class="left">年均增长量</td><td class="left">年均增长量 = (现期 − 基期) ÷ <span class="math">n</span></td><td class="left"><span class="math">n</span> = 末期年份 − 初期年份（规划类及江苏考题必须核查是否前推）</td></tr><tr><td class="left"><strong>三、同构三兄弟</strong></td><td class="left">比重 / 平均数 / 倍数</td><td class="left">现期：<span class="math">A  ÷  B</span>；基期：<span class="math">(A  ÷  B)  ×  [(1+b)  ÷  (1+a)]</span><br>两期升降：<span class="math">a &gt; b</span> 上升，<span class="math">a &lt; b</span> 下降</td><td class="left">“是几倍” = <span class="math">A/B</span>；“多几倍” = <span class="math">A/B - 1</span>；平均数“后除前”</td></tr><tr><td class="left"><strong>三、同构三兄弟</strong></td><td class="left">两期变化量 / 率</td><td class="left">两期比重差（百分点）：<span class="math">A/B  ×  (a-b)/(1+a)</span><br>平均数增长量（物理单位）：<span class="math">A/B  ×  (a-b)/(1+a)</span><br>平均数增长率（%）：<span class="math">(a-b)/(1+b)</span></td><td class="left">一眼看选项尾缀：<strong>百分点</strong>→比重差；<strong>物理单位</strong>→平均数增长量；<strong>%</strong>→平均数增长率</td></tr><tr><td class="left"><strong>四、贡献与拉动</strong></td><td class="left">拉动增长与贡献率</td><td class="left">拉动增长（百分点）= 部分增量 ÷ 整体基期<br>增长贡献率（%）= 部分增量 ÷ 整体增量</td><td class="left">核心联动：拉动增长 = 增长贡献率 × 整体增速；各部分拉动之和 = 整体增速</td></tr><tr><td class="left"><strong>五、指数换算</strong></td><td class="left">发展指数（基期=100）</td><td class="left">增速 <span class="math">r = (I - 100)%</span>；基期 <span class="math">= A  ×  100  ÷  I</span><br>定基连乘：<span class="math">I定 = (I1/100)  ×  (I2/100)  ×  100</span></td><td class="left">指数 &gt; 100 总量必增长；指数回落但仍 &gt; 100 时总量依然创新高</td></tr></tbody></table></div>
+    </section>
+
+    <section>
+      <h2>1.2 底层模型一：万能乘积模型（含间隔基期量与间隔倍数完整推导）</h2>
+      <div class="callout mint"><p><strong>核心恒等式</strong>：只要三个指标满足 <span class="math">C = A  ×  B</span>，其增长率必然满足：</p><p><div class="math-block"><span class="math">rC = rA + rB + rA  ×  rB &nbsp;&nbsp;  ⇔  &nbsp;&nbsp; rA = (rC - rB)/(1 + rB)</span></div></p></div>
+<p>不要把间隔增长率、间隔基期量、间隔倍数、乘积增长率、平均数增长率当成五个独立公式，它们在代数上完全等价：</p>
+<ol start="1">
+<li><strong>正向应用 1 — 间隔增长率（连乘两期）</strong>：今年相对前年的变化为 <span class="math">At = At-2  ×  (1+r1)  ×  (1+r2)</span>，本质是两个增长因子相乘，直接套 <span class="math">R = r1 + r2 + r1 r2</span>。</li>
+<li><strong>正向应用 2 — 间隔基期量、间隔倍数与隔年逆向联动套表</strong>：</li>
+</ol>
+<div class="table-scroll"><table><thead><tr><th class="left">间隔衍生题型</th><th class="left">标准公式</th><th class="left">考场速算与易错红线</th></tr></thead><tbody><tr><td class="left"><strong>间隔增长率 <span class="math">R</span></strong></td><td class="left"><span class="math">R = r1 + r2 + r1 r2</span></td><td class="left">符号必须带入！大增速绝不能漏交叉项 <span class="math">r1 r2</span></td></tr><tr><td class="left"><strong>间隔基期量 <span class="math">Bt-2</span></strong></td><td class="left"><span class="math">Bt-2 = At/(1+R) = At/((1+r1)(1+r2))</span></td><td class="left">算出 <span class="math">R</span> 后立刻降维成单期基期除法；<span class="math">r1, r2</span> 均为负时 <span class="math">1+R</span> 极易算大</td></tr><tr><td class="left"><strong>间隔倍数（是几倍）</strong></td><td class="left"><span class="math">At/(Bt-2) = 1 + R = (1+r1)(1+r2)</span></td><td class="left">问“是前年的几倍”取 <strong><span class="math">1+R</span></strong>；问“比前年多/增长几倍”才取 <strong><span class="math">R</span></strong></td></tr><tr><td class="left"><strong>间隔增长量 <span class="math">Δt-2  →  t</span></strong></td><td class="left"><span class="math">Δ = (At  ·  R)/(1+R)</span></td><td class="left">算出 <span class="math">R</span> 后可百化分 <span class="math">At  ÷  (1/R + 1)</span>，或用 <span class="math">At - Bt-2</span></td></tr><tr><td class="left"><strong>隔年逆向求 <span class="math">r2</span></strong></td><td class="left"><span class="math">r2 = (R - r1)/(1 + r1)</span></td><td class="left">常见于“已知两年累计增速 <span class="math">R</span> 与今年增速 <span class="math">r1</span>，反推去年增速 <span class="math">r2</span>”</td></tr></tbody></table></div>
+<ul>
+<li><strong>真题实证（2025 安徽省考 Q111，正确率 84.6%）</strong>：2023 年全国著作权登记总量达 <code>892.39</code> 万件，同比增长 <code>40.46%</code>（<span class="math">r1</span>），增速比上年同期加快 <code>39.0</code> 个百分点。问 2021 年全国著作权登记总量约为多少万件？  </li>
+<li><strong>步骤 1（定 <span class="math">r2</span>）</strong>：“加快”用减法：<span class="math">r2 = 40.46% - 39.0% = 1.46%</span>。  </li>
+<li><strong>步骤 2（算 <span class="math">R</span>）</strong>：<span class="math">R = 40.46% + 1.46% + 40.46%  ×  1.46%  ≈  41.92% + 0.59% = 42.51%</span>（<strong>交叉项 0.59% 不能丢！</strong>）。  </li>
+<li><strong>步骤 3（求间隔基期）</strong>：<span class="math">B2021 = 892.39  ÷  1.4251  ≈  626.2</span> 万件（截 3 位直除秒锁 <strong>626</strong> 万件；若误问“2023 年是 2021 年的几倍”，直接读 <span class="math">1+R  ≈  1.43</span> 倍！）。</li>
+</ul>
+<ol start="3">
+<li><strong>正向应用 3 — 总量 = 平均数 × 份数</strong>：如“总产量 = 亩产 × 播种面积”、“总销售额 = 客单价 × 订单数”。亩产增速 6%、面积增速 5%，总产量增速直接秒算 <span class="math">6% + 5% + 0.3% = 11.3%</span>。</li>
+<li><strong>正向应用 4 — 部分 = 整体 × 比重</strong>：行业总营收增速 10%，某业务<strong>占比的增速</strong>（注意不是提高百分点！）为 20%，则该业务营收增速 <span class="math">= 10% + 20% + 2% = 32%</span>。</li>
+<li><strong>正向应用 5 — 二级率连乘构造（2026 国考真题新宠）</strong>：  </li>
+</ol>
+<ul>
+<li><strong>真题实证（2026 国考行政执法 Q8）</strong>：2024 年大/中型企业“每件<strong>已产业化</strong>有效专利收益”为 <code>953.9</code> 万/件、<code>991.9</code> 万/件，“专利产业化率”为 <code>49.5%</code>、<code>61.4%</code>，问“平均每拥有 1 件<strong>有效发明专利</strong>产生的产业化收益”大型约是中型的多少倍？  </li>
+<li><strong>秒杀链</strong>：<span class="math">每件有效专利收益 = 每件已产业化收益  ×  产业化率</span>，故所求倍数 <span class="math">= (953.9  ×  49.5%)/(991.9  ×  61.4%)  ≈  0.96  ×  0.806  ≈  0.77  ≈  0.8</span> 倍（选 A）。</li>
+</ul>
+<ol start="6">
+<li><strong>逆向应用 — 平均数增长率 &amp; 已知间隔求分期</strong>：由 <span class="math">C = A  ×  B</span> 推出 <span class="math">rA = (rC - rB)/(1 + rB)</span>。因为“平均数 = 总量(<span class="math">C</span>) ÷ 份数(<span class="math">B</span>)”，所以平均数增长率的分母永远是 <span class="math">(1 + 分母增速  b)</span>，绝不会和两期比重差的分母 <span class="math">(1 + 分子增速  a)</span> 记混！</li>
+</ol>
+    </section>
+
+    <section>
+      <h2>1.3 底层模型二：比值变化模型（同构三兄弟与“负增长翻车点”）</h2>
+      <p>设分子现期量为 <span class="math">A</span>（增速 <span class="math">a</span>），分母现期量为 <span class="math">B</span>（增速 <span class="math">b</span>）。比重、平均数、倍数三者的现期值都是 <span class="math">A/B</span>，基期值都是 <span class="math">A/B  ×  (1+b)/(1+a)</span>。将其统一纳入对照表，第三章 3.3 节还将展开 <strong><span class="tag tag-violet">图解 3.4</span></strong> 与安徽/国考/重庆真题深度分流：</p>
+<div class="table-scroll"><table><thead><tr><th class="left">考查维度</th><th class="left">比重（部分 / 整体）</th><th class="left">平均数（总量 / 份数）</th><th class="left">倍数（<span class="math">A / B</span>）</th></tr></thead><tbody><tr><td class="left"><strong>基期值公式</strong></td><td class="left"><span class="math">A/B  ×  (1+b)/(1+a)</span></td><td class="left"><span class="math">A/B  ×  (1+b)/(1+a)</span></td><td class="left"><span class="math">A/B  ×  (1+b)/(1+a)</span></td></tr><tr><td class="left"><strong>两期升降判定</strong></td><td class="left"><span class="math">a &gt; b</span> 上升；<span class="math">a &lt; b</span> 下降</td><td class="left"><span class="math">a &gt; b</span> 上升；<span class="math">a &lt; b</span> 下降</td><td class="left"><span class="math">a &gt; b</span> 倍数变大；<span class="math">a &lt; b</span> 变小</td></tr><tr><td class="left"><strong>两期变化量（差值）</strong></td><td class="left">两期比重差（单位：<strong>百分点</strong>）<br><span class="math">Δ = A/B  ×  (a-b)/(1+a)</span></td><td class="left">平均数增长量（单位：<strong>元/人、亿元/家等</strong>）<br><span class="math">Δ = A/B  ×  (a-b)/(1+a)</span></td><td class="left">较少直接考差值，若考公式同左</td></tr><tr><td class="left"><strong>两期变化率（百分比）</strong></td><td class="left">极少考；若问“比重增长了百分之几”，同样套 <span class="math">(a-b)/(1+b)</span></td><td class="left">平均数增长率（单位：<strong>%</strong>）<br><span class="math">r = (a-b)/(1+b)</span></td><td class="left">倍数与增速互化：<br>多 <span class="math">r</span> 倍 <span class="math"> ⇔ </span> 是 <span class="math">(1+r)</span> 倍</td></tr><tr><td class="left"><strong>误差/量级红线</strong></td><td class="left"><span class="math">a &gt; 0</span> 时必 <span class="math">&lt; \|a-b\|</span>；<span class="math">a &lt; 0</span> 时需检验 <span class="math">A/B</span> 与 <span class="math">1+a</span> 大小</td><td class="left">物理量纲与 <span class="math">\|a-b\|</span> 无关，<strong>绝不可套“小于 <span class="math">\|a-b\|</span>”</strong></td><td class="left">“多几倍”必减 1；“翻 <span class="math">n</span> 番”等于乘以 <span class="math">2n</span></td></tr></tbody></table></div>
+<div class="callout caution"><p><strong>【高危翻车点】两期比重差“结果一定小于 <span class="math">|a - b|</span>”何时彻底失效？</strong></p><div class="callout-li">• <strong>常规口诀的前提</strong>：只有当分子增速 <span class="math">a &gt; 0</span> 时，由于现期比重 <span class="math">A/B &lt; 1</span> 且 <span class="math">1/(1+a) &lt; 1</span>，二者相乘必然小于 1，结果绝对值才严格小于 <span class="math">|a - b|</span>。</div><div class="callout-li">• <strong>命题人杀招（当 <span class="math">a</span> 为较大负数时）</strong>：若现期比重 <span class="math">A/B = 80%</span>，分子增速 <span class="math">a = -30%</span>，分母增速 <span class="math">b = -20%</span>，此时 <span class="math">a - b = -10%</span>。代入精确公式：</div><p><div class="math-block"><span class="math">Δ = 0.8  ×  (-10%)/(1 - 30%) = 0.8  ×  (-10%)/0.7 = -11.43 个百分点！</span></div></p><div class="callout-li">• <strong>真题压线实证（2027 国考副省 Q132，全站正确率 70.6%）</strong>：2025 年全国政府性基金预算收入 <span class="math">B = 57703.55</span> 亿元（<span class="math">b = -7%</span>），地方本级收入 <span class="math">A = 52647.67</span> 亿元（<span class="math">a = -8.2%</span>），问地方占比同比变化。此处 <span class="math">a - b = -1.2</span> 个百分点，而 <span class="math">A/B  ≈  91.24%</span>，<span class="math">1+a = 91.8%</span>，系数 <span class="math">0.9124 / 0.918  ≈  0.994</span> 极度逼近 1！若 <span class="math">A</span> 稍大一点点（超过 91.8%），结果就会反向放大突破 1.2 个百分点！</div><div class="callout-li">• <strong>复盘结论</strong>：考场凡见 <strong><span class="math">a &lt; 0</span> 且现期比重 <span class="math">A/B</span> 较大</strong>，必须动手比一下 <span class="math">A/B</span> 与 <span class="math">1+a</span> 谁大，切忌无脑秒选“小于 <span class="math">|a - b|</span>”的选项。</div></div>
+    </section>
+
+    <section>
+      <h2>1.4 底层模型三：链式消元与“总-分-补”闭合模型</h2>
+      <p>近两年（2025–2027）国省考低正确率杀手题中，大量考题藏起公式所需的某个参数，逼你通过<strong>代数守恒与比例消元</strong>破题：</p>
+<h4 class="sec-h4">1. 缺部分增速的“总-分-补”间接基期链（2027 前沿预警 / 皖考迁移参考）</h4>
+<ul>
+<li><strong>结构特征</strong>：整体 = 部分 1 + 部分 2，题干只给“整体现期+增速”和“部分 1 现期+增速”，偏偏<strong>不给部分 2 的增速</strong>，却问部分 2 的基期量或两年累计！</li>
+<li><strong>破局公式</strong>：<span class="math">基期部分2 = B/(1+b) - A1/(1+a1)</span>。</li>
+<li><strong>真题实证（2027 国考副省 Q133，全站正确率仅 28.6%，全卷最低！）</strong>：2025 年全国国有资本经营预算收入 <code>8546.95</code> 亿元（<code>+25.8%</code>）、地方本级收入 <code>4644.21</code> 亿元（<code>+2.3%</code>）、中央收入 <code>3902.74</code> 亿元（<strong>未给增速</strong>），求 2024–2025 年中央累计收入。  </li>
+<li><strong>一步秒杀</strong>：2024 年全国 <span class="math">= 8547 / 1.258  ≈  6794</span> 亿元，2024 年地方 <span class="math">= 4644 / 1.023  ≈  4540</span> 亿元 ⇒ 2024 年中央 <span class="math"> ≈  6794 - 4540 = 2254</span> 亿元，两年累计 <span class="math"> ≈  2254 + 3903 = 6157</span> 亿元（不到 6500 亿元，选 A）。</li>
+</ul>
+<h4 class="sec-h4">2. 贡献率反推现期比重神公式</h4>
+<ul>
+<li><strong>推导过程</strong>：由 <span class="math">C = (Δ A)/(Δ B) = (A0  ·  a)/(B0  ·  b) = P基  ·  a/b</span>，直接消去所有绝对量：</li>
+</ul>
+<p><div class="math-block"><span class="math">P基 = C  ·  b/a &nbsp;&nbsp;&nbsp;  ⟹  &nbsp;&nbsp;&nbsp; P现 = C  ·  b/a  ·  (1+a)/(1+b)</span></div></p>
+<ul>
+<li><strong>真题实证（2026 上海 Q19）</strong>：规上工业总产值同比 <code>+7.4%</code>（<span class="math">b</span>），装备制造业增加值同比 <code>+10.2%</code>（<span class="math">a</span>），对全部规上工业增长贡献率为 <code>73.5%</code>（<span class="math">C</span>），求装备制造业占比。秒算 <span class="math">P现 = 73.5%  ×  7.4%/10.2%  ×  1.102/1.074  ≈  54.7%</span>（秒锁 B：50%）。</li>
+</ul>
+<h4 class="sec-h4">3. 控制变量等比例放缩（消元不变量）</h4>
+<ul>
+<li><strong>破局口诀</strong>：总量 = 不变量 <span class="math">K</span> × 可变因子 <span class="math">X</span>，<strong>不求中间不变量 <span class="math">K</span>，直接乘以新旧比值</strong>：<span class="math">新总量 = 旧总量  ×  X新/X旧</span>。</li>
+<li><strong>真题实证</strong>：① <strong>2025 国考地市 Q14</strong>：观众 <code>410.74</code> 万人次、上座率 <code>10.75%</code>，若场次与座位数不变、上座率提 5 个百分点到 <code>15.75%</code>，直接 <span class="math">410.74  ×  15.75%/10.75%  ≈  601.7</span> 万人次（选 A：602）。② <strong>2025 国考副省 Q12</strong>：第 15 届（<code>28.84</code> 万人）是首届的 <code>10.85</code> 倍，问第 10 届（<code>13.88</code> 万人）是首届多少倍？直接 <span class="math">10.85  ×  13.88/28.84  ≈  5.2</span>（选 B：5）。</li>
+</ul>
+<h4 class="sec-h4">4. 隐性差值补集闭合（整体 − 已知分项）</h4>
+<ul>
+<li><strong>真题实证（2025 国考地市 Q17）</strong>：东部进出口总额 <code>7.75</code> 万亿元，高技术产品出口额 <code>7741.7</code> 亿元占东部出口额 <code>17.9%</code>，求东部进口额。链条：<span class="math">出口 = 0.774  ÷  0.179  ≈  4.32</span> 万亿 ⇒ <span class="math">进口 = 7.75 - 4.32 = 3.43</span> 万亿（选 C：3.4）。</li>
+</ul>
+    </section>
+
+    <section>
+      <h2>1.5 本章母题自检与干扰项反推</h2>
+      <ul>
+<li><strong>母题 1（间隔基期 + 间隔倍数双问）</strong>：2023 年全国著作权登记总量 <code>892.39</code> 万件，同比增长 <code>40.46%</code>，增速比上年加快 <code>39.0</code> 个百分点。问：① 2021 年总量约为多少万件？② 2023 年总量约比 2021 年多多少倍？</li>
+<li><strong>四选项干扰项解剖（针对问①）</strong>：</li>
+<li><code>A. 626 万件</code> ✅：<strong>正解</strong>（<span class="math">r2=1.46%,&nbsp;R=42.51%,&nbsp;892.39  ÷  1.4251  ≈  626.2</span>）</li>
+<li><code>B. 635 万件</code> ✗：<strong>漏掉交叉项 <span class="math">r1 r2</span></strong>（误用 <span class="math">R=40.46%+1.46%=41.92%</span> 算得 <span class="math">628.8</span> 并偏大取整）</li>
+<li><code>C. 497 万件</code> ✗：<strong>“加快”误用加法</strong>（误算 <span class="math">r2=40.46%+39.0%=79.46%</span>，掉进 <code>回落/加快</code> 反号陷阱）</li>
+<li><code>D. 656 万件</code> ✗：<strong>粗暴按单期或误截两位偏小除数</strong></li>
+<li><strong>针对问②陷阱</strong>：算出 <span class="math">1+R  ≈  1.43</span> 后，若题干问“<strong>多</strong>多少倍 / <strong>增长</strong>多少倍”，答案是 <strong><span class="math">0.43</span></strong>（即 <span class="math">R</span>），选 <code>1.43</code> 必中“是 vs 多”红线坑！</li>
+</ul>
+    </section>
+
+  </article>
+  <div class="deep">
+    <a href="https://anhui.kaogong.art/#lectures?mod=ziliao&amp;ch=1">前往交互版精读 / 练习此内容 →</a>
+  </div>
+</body>
+</html>

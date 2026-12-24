@@ -4,13 +4,51 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="安徽公考备考：行测×申论考情分析、系统模块讲义、时政与法规精编、高危避坑指南、学习计划打卡与 2024–2026 安徽省考/事业单位联考选岗决策台。" />
-  <title>安徽公考备考</title>
+  <title>安徽公考备考 · 考情分析、模块讲义与选岗决策总览</title>
+
+  <!-- Canonical / SEO（线上正式域名 https://anhui.kaogong.art/，更换域名时需批量替换） -->
+  <link rel="canonical" href="https://anhui.kaogong.art/" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:site_name" content="安徽公考备考" />
+  <meta property="og:title" content="安徽公考备考 · 考情分析、模块讲义与选岗决策总览" />
+  <meta property="og:description" content="行测×申论考情分析、系统模块讲义、时政法规精编、高危避坑指南、学习计划打卡与 2024–2026 安徽省考/事业单位联考选岗决策台。" />
+  <meta property="og:url" content="https://anhui.kaogong.art/" />
+  <meta property="og:image" content="https://anhui.kaogong.art/assets/icon-512.png" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="安徽公考备考 · 考情分析、模块讲义与选岗决策总览" />
+  <meta name="twitter:description" content="行测×申论考情分析、模块讲义、避坑指南、计划打卡与选岗决策台。" />
+  <meta name="twitter:image" content="https://anhui.kaogong.art/assets/icon-512.png" />
+
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
-  <meta name="theme-color" content="#FFFFFF" />
+  <link rel="icon" href="./assets/icon-192.png" type="image/png" />
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#18181B" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="安徽公考" />
-  <link rel="stylesheet" href="./assets/redesign.css?v=25.2" />
+
+  <link rel="stylesheet" href="./assets/redesign.css?v=25.3.1" />
+
+  <!-- JSON-LD 结构化数据（WebSite；不伪造评论/评分与 SearchAction） -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "安徽公考备考",
+    "url": "https://anhui.kaogong.art/",
+    "description": "安徽公务员考试考情分析、行测申论模块讲义、避坑指南、计划打卡与事业单位联考选岗决策工具。",
+    "inLanguage": "zh-CN",
+    "publisher": {
+      "@type": "Organization",
+      "name": "安徽公考备考"
+    }
+  }
+  </script>
 </head>
 <body>
   <svg id="globalSvgDefs" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none" aria-hidden="true">
@@ -23,7 +61,7 @@
         <stop offset="0%" stop-color="#34D399" />
         <stop offset="100%" stop-color="#059669" />
       </linearGradient>
-      <linearGradient id="lgAmber" x1="0%" y1="0%" x2="100%" y2="100%">
+      <linearGradient id="lgAmber" x1="0%" y1="0%" x2="0%" y2="100%">
         <stop offset="0%" stop-color="#FBBF24" />
         <stop offset="100%" stop-color="#D97706" />
       </linearGradient>
@@ -31,7 +69,7 @@
         <stop offset="0%" stop-color="#A78BFA" />
         <stop offset="100%" stop-color="#7C3AED" />
       </linearGradient>
-      <linearGradient id="lgRose" x1="0%" y1="0%" x2="100%" y2="100%">
+      <linearGradient id="lgRose" x1="0%" y1="0%" x2="0%" y2="100%">
         <stop offset="0%" stop-color="#FB7185" />
         <stop offset="100%" stop-color="#E11D48" />
       </linearGradient>
@@ -54,7 +92,7 @@
         <button class="icon-btn mobile-menu-btn" id="btnToggleDrawer" type="button" aria-label="打开模块目录" title="模块目录">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
-        <a href="#lectures" class="brand" id="brandLink">
+        <a href="#situation" class="brand" id="brandLink">
           <span class="brand-dot"></span>
           <span class="brand-text">安徽公考备考</span>
         </a>
@@ -62,8 +100,8 @@
 
       <nav class="primary-nav" id="primaryNav" aria-label="主导航">
         <span class="nav-glass-pill" id="navGlassPill" aria-hidden="true"></span>
-        <button class="nav-tab" data-view="situation" type="button">考情分析</button>
-        <button class="nav-tab active" data-view="lectures" type="button">模块讲义</button>
+        <button class="nav-tab active" data-view="situation" type="button">考情分析</button>
+        <button class="nav-tab" data-view="lectures" type="button">模块讲义</button>
         <button class="nav-tab" data-view="pitfalls" type="button">避坑指南</button>
         <button class="nav-tab" data-view="xuangang" type="button">选岗</button>
         <button class="nav-tab" data-view="plan" type="button">计划打卡</button>
@@ -100,13 +138,38 @@
   </header>
 
   <main class="app-shell" id="appRoot">
-    <!-- Rendered cleanly by assets/app.js -->
+    <!-- 静态首屏（SEO-02）：爬虫/无 JS 环境可直出；app.js 启动后 render() 会整体覆写 #appRoot.innerHTML -->
+    <div id="ssrFallback">
+      <section class="ssr-hero">
+        <h1>安徽公考备考 · 考情分析与备考总览</h1>
+        <p>本站面向安徽省公务员考试与事业单位联考考生，提供 2024–2026 考情画像、行测与申论系统讲义、高频避坑铁律、学习计划打卡，以及基于历年招录数据的选岗决策台。</p>
+        <ul class="ssr-nav">
+          <li><a href="#situation">考情分析</a></li>
+          <li><a href="#lectures">模块讲义</a></li>
+          <li><a href="#pitfalls">避坑指南</a></li>
+          <li><a href="#xuangang">选岗决策</a></li>
+          <li><a href="#plan">计划打卡</a></li>
+          <li><a href="./seo-pages/index.html">静态教材索引（可被搜索引擎收录）</a></li>
+        </ul>
+      </section>
+      <section class="ssr-modules">
+        <h2>行测模块</h2>
+        <p>按 2025–2026 安徽 125 题新制整理：常识判断、言语理解与表达、数量关系、判断推理、资料分析五大模块；政治理论按新制独立开篇（Q1–15），配十年真题正确率、抢分 SOP 与高频陷阱拆解。</p>
+        <h2>申论 A · B · C 三类</h2>
+        <p>A 类面向省市级机关单位职位（不含行政执法类），B 类面向县乡级机关单位职位（不含行政执法类），C 类面向行政执法类职位。站内收录近 18 套安徽/联考真题卷，按概括题、对策题、应用文、议论文大作文分类讲解，并附规范词与素材积累。</p>
+        <h2>站内数据概览</h2>
+        <p>42 章系统讲义、305 条避坑条目（36 条高频深坑 + 269 条教材避坑）、18 套申论真题卷，以及 2024–2026 安徽省考与事业单位招录岗位库（职位、入面线、缴费人数、成绩区间等）。</p>
+      </section>
+      <noscript>
+        <p>当前浏览器未启用 JavaScript，交互版备考系统无法加载。您仍可浏览本站的 <a href="./seo-pages/index.html">静态教材索引</a> 与全部章节静态页面，站点地图见 <a href="./sitemap.xml">sitemap.xml</a>。</p>
+      </noscript>
+    </div>
   </main>
 
   <!-- Mobile Bottom Dock (iOS Liquid Glass + Solid SF Icons + Sliding Pill) -->
   <nav class="mobile-dock" id="mobileDock" aria-label="移动端快捷导航">
     <span class="dock-glass-pill" id="dockGlassPill" aria-hidden="true"></span>
-    <button class="dock-btn" data-view="situation" type="button">
+    <button class="dock-btn active" data-view="situation" type="button">
       <svg class="dock-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <rect x="3" y="3" width="8.2" height="8.2" rx="2.6"/>
         <rect x="12.8" y="3" width="8.2" height="8.2" rx="2.6"/>
@@ -115,7 +178,7 @@
       </svg>
       <span>考情</span>
     </button>
-    <button class="dock-btn active" data-view="lectures" type="button">
+    <button class="dock-btn" data-view="lectures" type="button">
       <svg class="dock-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path fill-rule="evenodd" clip-rule="evenodd" d="M6.8 2.5h6.55a2.4 2.4 0 0 1 1.7.7l3.75 3.75a2.4 2.4 0 0 1 .7 1.7V18.8A2.7 2.7 0 0 1 16.8 21.5h-10A2.7 2.7 0 0 1 4.1 18.8V5.2A2.7 2.7 0 0 1 6.8 2.5Zm6.6 2.1v2.9c0 .77.63 1.4 1.4 1.4h2.9l-4.3-4.3ZM8 12.2a1 1 0 0 1 1-1h6a1 1 0 1 1 0 2H9a1 1 0 0 1-1-1Zm0 4a1 1 0 0 1 1-1h4.2a1 1 0 1 1 0 2H9a1 1 0 0 1-1-1Z"/>
       </svg>
@@ -149,7 +212,7 @@
     <div class="modal-card search-modal" role="dialog" aria-modal="true" aria-label="全站检索">
       <div class="search-input-row">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="globalSearchInput" type="search" placeholder="检索讲义、时政专题、图解、避坑铁律或申论规范词（如：生态环境法典、平均数增长量、深圳 Q92）..." autocomplete="off" />
+        <input id="globalSearchInput" type="search" aria-label="全站检索关键词" placeholder="检索讲义、时政专题、图解、避坑铁律或申论规范词（如：生态环境法典、平均数增长量、深圳 Q92）..." autocomplete="off" />
         <button class="close-btn" id="btnCloseSearch" type="button">Esc</button>
       </div>
       <div class="search-results" id="searchResults"></div>
@@ -205,9 +268,13 @@
   <button class="back-top-btn" id="btnBackTop" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
   <div class="toast-bar" id="toastBar" role="status" aria-live="polite" hidden></div>
 
-  <script src="./assets/knowledge_data.js?v=25.2"></script>
-  <script src="./assets/legacy_core.js?v=25.2"></script>
-  <script src="./assets/platform_bundle.js?v=25.2"></script>
-  <script src="./assets/app.js?v=25.2"></script>
+  <!-- 共享模块（契约冻结接口，按依赖顺序在业务脚本之前加载；?v=25.3.1） -->
+  <script src="./assets/state_core.js?v=25.3.1"></script>
+  <script src="./assets/ui_layer.js?v=25.3.1"></script>
+  <script src="./assets/content_loader.js?v=25.3.1"></script>
+  <script src="./assets/knowledge_data.js?v=25.3.1"></script>
+  <script src="./assets/legacy_core.js?v=25.3.1"></script>
+  <script src="./assets/platform_bundle.js?v=25.3.1"></script>
+  <script src="./assets/app.js?v=25.3.1"></script>
 </body>
 </html>

@@ -15,18 +15,22 @@
     shenlun: { papers: [], normDict: [], docBlueprints: [], sucai: [], anhuiCases: [], guifanColloc: {}, lectures: {} },
   };
   let SHIZHENG = window.KAOGONG_SHIZHENG || {
-    meta: { title: "权威时政专题讲义", rangeLabel: "2025.10 – 2026.12", updatedAt: "", partCount: 17, topicCount: 91, totalKeyMarks: 2224 },
+    meta: { title: "权威时政专题讲义", rangeLabel: "2025.10 – 2026.12", updatedAt: "2026-12-24", partCount: 17, topicCount: 92, totalKeyMarks: 2229 },
     parts: [],
   };
   let CHANGSHI_EXTRA = window.KAOGONG_CHANGSHI_EXTRA || {
-    meta: { title: "公基与法规增补精编", rangeLabel: "2024–2026 现行有效法规 · 行政法核心 · 高频跨科", updatedAt: "", partCount: 3, topicCount: 25, totalKeyMarks: 572, totalTraps: 142 },
+    meta: { title: "公基与法规增补精编", rangeLabel: "2024–2026 现行有效法规 · 行政法核心 · 高频跨科", updatedAt: "2026-12-24", partCount: 3, topicCount: 26, totalKeyMarks: 578, totalTraps: 145 },
     parts: [],
   };
   let SHENLUN_DOCS = window.KAOGONG_SHENLUN_DOCS || {
     meta: { title: "申论全量公文/应用文蓝图（含全部小分支）", count: 62, cats: [] },
     docs: [],
   };
-  const V_TAG = "25.2";
+  const V_TAG = "25.3.1";
+  // 共享模块（SA-04/05/06 并行生产）：按契约冻结签名调用；未就绪时走本地兜底，绝不替其它代理改文件。
+  const KG_STATE_CORE = window.KG_STATE_CORE || null;
+  const KG_UI = window.KG_UI || null;
+  const KG_CONTENT_LOADER = window.KG_CONTENT_LOADER || null;
   const _scriptCache = {};
   function loadScriptOnce(src) {
     if (_scriptCache[src]) return _scriptCache[src];
@@ -62,9 +66,11 @@
     });
   }
   function ensureXuangangLoaded() {
-    return loadScriptOnce(`./assets/xg_map.js?v=${V_TAG}`).then(() =>
-      loadScriptOnce(`./assets/xuangang.js?v=${V_TAG}`)
-    );
+    return loadScriptOnce(`./assets/xg_score_utils.js?v=${V_TAG}`)
+      .then(() => loadScriptOnce(`./assets/major_dict.js?v=${V_TAG}`))
+      .then(() => loadScriptOnce(`./assets/major_matcher.js?v=${V_TAG}`))
+      .then(() => loadScriptOnce(`./assets/xg_map.js?v=${V_TAG}`))
+      .then(() => loadScriptOnce(`./assets/xuangang.js?v=${V_TAG}`));
   }
   function ensureRefPackLoaded(modId) {
     window.KAOGONG_REF_PACKS = window.KAOGONG_REF_PACKS || {};
@@ -108,6 +114,7 @@
   }
   const VALID_VIEWS = new Set(["situation", "lectures", "pitfalls", "xuangang", "plan"]);
   const VALID_LENSES = new Set(["cards", "read", "gallery", "shizheng", "gongji"]);
+  const VALID_MOD_IDS = new Set(["zhengzhi", "changshi", "shuliang", "yanyu", "panduan", "ziliao"]);
   const MASTERY_LABELS = { 0: "○ 未读", 1: "◐ 巩固中", 2: "✓ 已掌握" };
   const PLAN_CATS = [
     { id: "ziliao", label: "资料分析", color: "#EA580C", soft: "#FFF7ED", text: "#9A3412" },
@@ -174,7 +181,7 @@
   }
 
   const defaultState = {
-    view: "lectures", // situation | lectures | pitfalls
+    view: "situation", // situation | lectures | pitfalls | xuangang | plan
     subject: "xingce", // xingce | shenlun
     modId: "ziliao",
     chapterIdx: 2, // default to Chapter 2 of 资料分析 (rich speed-calc + SVG Showcase)
@@ -249,14 +256,21 @@
     slPitFilter: "all", // all | todo | forget | done
     slPitSearch: "",
     slPitCompact: false,
+    planDoneMeta: {}, // `${dateKey}::${planId}` -> { done: boolean, ts: number }
+    pitMasteryTs: {}, // uid -> ts（避坑掌握度变更时间戳，供跨端解冲突）
+    kpMasteryTs: {}, // kpId -> ts（知识点掌握度变更时间戳）
   };
 
   let state = loadState();
   let scrollspyObserver = null;
   let lastDeletedPlan = null;
+  let pendingImportBackup = null; // 导入备份预览：{ incoming, meta }
+  let pendingMerge = null; // 登录三选一合并：{ remote, localSnapshot, choice }
   let editingPlanId = null;
   let toastTimer = null;
   let searchFocusIdx = -1;
+  let pitSearchTimer = null;
+  let slPitSearchTimer = null;
   let lbList = [];
   let lbIdx = -1;
   let lbZoom = 100;
@@ -347,7 +361,8 @@
       clearTimeout(toastTimer);
       toastTimer = null;
     }
-    const { undoLabel, onUndo, durationMs = 4200 } = opts;
+    const { undoLabel, onUndo, durationMs = 4200, type } = opts;
+    if (type) bar.dataset.toastType = type; else bar.removeAttribute("data-toast-type");
     bar.innerHTML = `<span>${escHtml(msg)}</span>${undoLabel ? `<button type="button" class="toast-undo-btn" id="toastUndoBtn">${escHtml(undoLabel)}</button>` : ""}`;
     bar.hidden = false;
     if (undoLabel && typeof onUndo === "function") {
@@ -363,10 +378,12 @@
         }, { once: true });
       }
     }
-    toastTimer = setTimeout(() => {
-      bar.hidden = true;
-      toastTimer = null;
-    }, durationMs);
+    if (Number(durationMs) > 0) {
+      toastTimer = setTimeout(() => {
+        bar.hidden = true;
+        toastTimer = null;
+      }, durationMs);
+    }
   }
 
   function getActiveRouteKey() {
@@ -383,7 +400,116 @@
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  // 内联 onclick 单引号 JS 串内只允许正则安全 id：HTML 解析会把 &#39; 解码回 '，
+  // 故 escHtml 无法阻止 JS 串逃逸；进入 onclick 的 id 必须先经此归一化（剥离引号/空格/标点）。
+  function jsSafeId(str) {
+    return String(str == null ? "" : str).replace(/[^A-Za-z0-9_-]/g, "");
+  }
+
+  // ---- 共享模块兜底工具（依赖未就绪时保证本文件可独立运行；集成后优先走 KG_STATE_CORE） ----
+  function cloneDeep(v) {
+    if (v === null || typeof v !== "object") return v;
+    if (Array.isArray(v)) return v.map(cloneDeep);
+    const out = {};
+    Object.keys(v).forEach((k) => { out[k] = cloneDeep(v[k]); });
+    return out;
+  }
+
+  const DANGER_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+  function sanitizeDictSafe(raw) {
+    const out = {};
+    if (!raw || typeof raw !== "object") return out;
+    Object.keys(raw).forEach((k) => {
+      if (typeof k !== "string" || k.length > 160 || DANGER_KEYS.has(k)) return;
+      if (/[\u0000-\u001f]/.test(k)) return;
+      out[k] = raw[k];
+    });
+    return out;
+  }
+
+  // 状态清洗：优先委托 SA-04 KG_STATE_CORE；未就绪时本地轻量兜底（防白屏/防注入）。
+  function sanitizeStateSafe(raw) {
+    if (KG_STATE_CORE && typeof KG_STATE_CORE.sanitizeState === "function") {
+      return KG_STATE_CORE.sanitizeState(raw, {});
+    }
+    const base = cloneDeep(defaultState);
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
+    const str = (v, max = 200) => (typeof v === "string" ? v.slice(0, max) : "");
+    const obj = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+    const out = { ...base };
+    [
+      "subject", "modId", "sitModId", "kpFilter", "szTopicId", "csExtraId", "gwTab", "gwTypeId",
+      "pitMod", "pitFilter", "pitSev", "pitSearch", "slTab", "slPaperId", "slNormSearch",
+      "slNormCat", "slBpCat", "slBpId", "slSitPt", "slSitPreset", "slSitFilter", "slPitCat",
+      "slPitSev", "slPitFilter", "slPitSearch", "pitTargetUid", "planFilter", "planBandFilter",
+      "planDraftCat", "fontScale", "theme", "tintMode", "examDate", "targetPreset", "galleryFilter",
+    ].forEach((k) => { if (typeof raw[k] === "string") out[k] = raw[k]; });
+    ["kpIdByMod", "kpMastery", "clearedPits", "pitMastery", "deletedCustomPitIds", "bookmarks",
+      "deletedBookmarks", "chapRead", "deletedChapRead", "focusLogs", "focusSessions", "planSnapshots",
+      "planResetTs", "deletedPlanIds", "xgFavTs", "deletedXgFavs", "planDoneMeta", "pitMasteryTs",
+      "kpMasteryTs", "slSitPcts", "slPace", "pace", "targetAcc"].forEach((k) => {
+      out[k] = Array.isArray(raw[k]) ? cloneDeep(raw[k]) : sanitizeDictSafe(obj(raw[k]));
+    });
+    out.customPits = Array.isArray(raw.customPits) ? raw.customPits.filter((x) => x && typeof x === "object" && x.id) : [];
+    out.plans = Array.isArray(raw.plans) ? raw.plans.filter((x) => x && typeof x === "object" && x.id) : [];
+    out.xgFavs = Array.isArray(raw.xgFavs) ? raw.xgFavs.filter((x) => typeof x === "string").slice(0, 64) : [];
+    out.xgProfile = raw.xgProfile && typeof raw.xgProfile === "object" ? raw.xgProfile : null;
+    out.chapterIdx = Math.max(0, Math.min(200, Number(raw.chapterIdx) || 2));
+    out.pitCompact = !!raw.pitCompact; out.wideMode = !!raw.wideMode; out.focusMode = !!raw.focusMode;
+    out.slPitCompact = !!raw.slPitCompact; out.szOnlyKeys = !!raw.szOnlyKeys; out.szCloze = !!raw.szCloze;
+    out.szKeysExpanded = !!raw.szKeysExpanded; out.kpExpandAll = !!raw.kpExpandAll;
+    out.planLogs = sanitizeDictSafe(obj(raw.planLogs));
+    out.view = VALID_VIEWS.has(raw.view) ? raw.view : "situation";
+    out.lens = VALID_LENSES.has(raw.lens) ? raw.lens : "read";
+    return out;
+  }
+
+  function mergeStatesSafe(base, incoming, opts) {
+    if (KG_STATE_CORE && typeof KG_STATE_CORE.mergeStates === "function") {
+      return KG_STATE_CORE.mergeStates(base || {}, incoming || {}, opts || {});
+    }
+    // 兜底：以 incoming 为准的浅合并（字段级并集交由集成阶段复测）
+    const a = sanitizeStateSafe(base);
+    const b = sanitizeStateSafe(incoming);
+    return { ...a, ...b };
+  }
+
+  function makeUserUidSafe(user) {
+    if (KG_STATE_CORE && typeof KG_STATE_CORE.makeUserUid === "function") return KG_STATE_CORE.makeUserUid(user);
+    const raw = String((user && (user.id || user.username)) || "");
+    const cleaned = raw.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64);
+    return /^[A-Za-z0-9_-]{1,64}$/.test(cleaned) && cleaned.replace(/_/g, "").length ? cleaned : `u_${raw.length}`;
+  }
+
+  function countStateItems(s) {
+    s = s || {};
+    const pitMastery = Object.values(s.pitMastery || {}).filter((v) => Number(v) > 0).length;
+    const customPits = Array.isArray(s.customPits) ? s.customPits.length : 0;
+    const plans = Array.isArray(s.plans) ? s.plans.length : 0;
+    const kp = Object.keys(s.kpMastery || {}).length;
+    const bookmarks = Object.keys(s.bookmarks || {}).length;
+    const planLogs = Object.keys(s.planLogs || {}).filter((k) => Array.isArray(s.planLogs[k]) && s.planLogs[k].length).length;
+    return { pitMastery, customPits, plans, kp, bookmarks, planLogs, total: pitMastery + customPits + plans + kp + bookmarks + planLogs };
+  }
+
+  // 本机是否含“学习产物”类进度（计划 / 自定义避坑 / 收藏 / 知识点 / 打卡）。
+  // 仅有避坑掌握勾选记录时视为新设备空本机：走云端合并兜底，不打扰用户做三选一。
+  function hasLocalArtifact(s) {
+    const m = countStateItems(s);
+    return m.plans > 0 || m.customPits > 0 || m.bookmarks > 0 || m.kp > 0 || m.planLogs > 0;
+  }
+
+  function parseRouteHash() {
+    const rawH = window.location.hash.replace(/^#/, "");
+    const [view, query = ""] = rawH.split("?");
+    let params = {};
+    try { params = new URLSearchParams(query); } catch (_) { params = new URLSearchParams(""); }
+    return { view: view || "", params };
   }
 
   function getMod(id) {
@@ -430,70 +556,40 @@
   }
 
   function loadState() {
-    let loaded = {
-      ...defaultState,
-      kpIdByMod: {},
-      kpMastery: {},
-      clearedPits: {},
-      pitMastery: {},
-      customPits: [],
-      deletedCustomPitIds: {},
-      bookmarks: {},
-      deletedBookmarks: {},
-      chapRead: {},
-      deletedChapRead: {},
-      focusLogs: {},
-      focusSessions: {},
-      planSnapshots: {},
-      planResetTs: {},
-      deletedPlanIds: {},
-      pace: { ...defaultState.pace },
-      targetAcc: { ...defaultState.targetAcc },
-      slSitPcts: { ...defaultState.slSitPcts },
-      slPace: { ...defaultState.slPace },
-      xgFavs: [],
-      xgFavTs: {},
-      deletedXgFavs: {},
-      xgProfile: null,
-      xgUpdatedAt: 0,
-    };
-    try {
-      const raw = localStorage.getItem(getActiveLsKey());
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        loaded = {
-          ...defaultState,
-          ...parsed,
-          kpIdByMod: { ...(parsed.kpIdByMod || {}) },
-          kpMastery: { ...(parsed.kpMastery || {}) },
-          clearedPits: { ...(parsed.clearedPits || {}) },
-          pitMastery: parsed.pitMastery && typeof parsed.pitMastery === "object" ? { ...parsed.pitMastery } : {},
-          customPits: Array.isArray(parsed.customPits) ? parsed.customPits : [],
-          deletedCustomPitIds: parsed.deletedCustomPitIds && typeof parsed.deletedCustomPitIds === "object" ? { ...parsed.deletedCustomPitIds } : {},
-          bookmarks: parsed.bookmarks && typeof parsed.bookmarks === "object" ? { ...parsed.bookmarks } : {},
-          deletedBookmarks: parsed.deletedBookmarks && typeof parsed.deletedBookmarks === "object" ? { ...parsed.deletedBookmarks } : {},
-          chapRead: parsed.chapRead && typeof parsed.chapRead === "object" ? { ...parsed.chapRead } : {},
-          deletedChapRead: parsed.deletedChapRead && typeof parsed.deletedChapRead === "object" ? { ...parsed.deletedChapRead } : {},
-          focusLogs: parsed.focusLogs && typeof parsed.focusLogs === "object" ? { ...parsed.focusLogs } : {},
-          focusSessions: parsed.focusSessions && typeof parsed.focusSessions === "object" ? { ...parsed.focusSessions } : {},
-          planSnapshots: parsed.planSnapshots && typeof parsed.planSnapshots === "object" ? { ...parsed.planSnapshots } : {},
-          planResetTs: parsed.planResetTs && typeof parsed.planResetTs === "object" ? { ...parsed.planResetTs } : {},
-          deletedPlanIds: parsed.deletedPlanIds && typeof parsed.deletedPlanIds === "object" ? { ...parsed.deletedPlanIds } : {},
-          pace: { ...defaultState.pace, ...(parsed.pace || {}) },
-          targetAcc: { ...defaultState.targetAcc, ...(parsed.targetAcc || {}) },
-          slSitPcts: { ...defaultState.slSitPcts, ...(parsed.slSitPcts || {}) },
-          slPace: { ...defaultState.slPace, ...(parsed.slPace || {}) },
-          plans: Array.isArray(parsed.plans) ? parsed.plans : [],
-          planLogs: parsed.planLogs && typeof parsed.planLogs === "object" ? parsed.planLogs : {},
-          xgFavs: Array.isArray(parsed.xgFavs) ? parsed.xgFavs : [],
-          xgFavTs: parsed.xgFavTs && typeof parsed.xgFavTs === "object" ? { ...parsed.xgFavTs } : {},
-          deletedXgFavs: parsed.deletedXgFavs && typeof parsed.deletedXgFavs === "object" ? { ...parsed.deletedXgFavs } : {},
-          xgProfile: parsed.xgProfile && typeof parsed.xgProfile === "object" ? parsed.xgProfile : null,
-          xgUpdatedAt: Number(parsed.xgUpdatedAt || 0),
-          tintMode: parsed.tintMode === "plain" ? "plain" : "pastel",
-        };
+    const cleanDefault = sanitizeStateSafe(defaultState);
+    let loaded = cloneDeep(cleanDefault);
+    const activeKey = getActiveLsKey();
+    let raw = null;
+    try { raw = localStorage.getItem(activeKey); } catch (_) { raw = null; }
+
+    if (raw) {
+      let parsed = null;
+      try {
+        parsed = JSON.parse(raw);
+      } catch (e) {
+        // BUG-02：坏 JSON 先备份原始串，再立即把槽位修复成合法默认状态，避免后续保存永久静默失效。
+        try {
+          const corruptKey = `kaogong_corrupt_backup_${activeKey.replace(/^kaogong_handbook_/, "")}_v1`;
+          const prev = JSON.parse(localStorage.getItem(corruptKey) || "null");
+          localStorage.setItem(corruptKey, JSON.stringify({
+            ts: Date.now(),
+            reason: String(e && e.message || e),
+            raw: String(raw).slice(0, 3000000),
+            previous: prev ? { ts: prev.ts, reason: prev.reason } : null,
+          }));
+        } catch (_) {}
+        try { localStorage.setItem(activeKey, JSON.stringify(cleanDefault)); } catch (_) {}
+        return cloneDeep(cleanDefault);
       }
-    } catch (e) {}
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        loaded = sanitizeStateSafe(parsed);
+      } else {
+        // 合法 JSON 但非状态对象（如 null / 数组）：同样回写干净默认值。
+        try { localStorage.setItem(activeKey, JSON.stringify(cleanDefault)); } catch (_) {}
+        return cloneDeep(cleanDefault);
+      }
+    }
+
     // Backfill pitMastery from legacy clearedPits
     Object.entries(loaded.clearedPits || {}).forEach(([uid, v]) => {
       if (v && loaded.pitMastery[uid] == null) loaded.pitMastery[uid] = 2;
@@ -510,106 +606,116 @@
     if (!["all", "todo", "forget", "done"].includes(loaded.planFilter) && !["all", "todo", "done"].includes(loaded.planFilter)) loaded.planFilter = "all";
     if (!["all", "todo", "forget", "done"].includes(loaded.pitFilter)) loaded.pitFilter = "all";
     if (!["all", "morning", "forenoon", "afternoon", "evening"].includes(loaded.planBandFilter)) loaded.planBandFilter = "all";
-    const hv = window.location.hash.replace(/^#/, "");
+
+    // 深链：解析 `#view?k=v`（参数部分不参与视图名判定）
+    const { view: hv, params } = parseRouteHash();
     if (VALID_VIEWS.has(hv)) loaded.view = hv;
-    else if (!VALID_VIEWS.has(loaded.view)) loaded.view = "lectures";
-    if (!VALID_LENSES.has(loaded.lens) || loaded.lens === "cards") loaded.lens = "read";
-    if (loaded.lens === "shizheng" && loaded.modId !== "zhengzhi") loaded.lens = "read";
-    if (loaded.lens === "gongji" && loaded.modId !== "changshi") loaded.lens = "read";
+    else if (!VALID_VIEWS.has(loaded.view)) loaded.view = "situation";
+
+    // #lectures?mod=<modId>&ch=<chapterIdx> 深链精确落章（SEO 深链回跳）
+    if (loaded.view === "lectures") {
+      const modParam = params.get("mod");
+      const chParam = params.get("ch");
+      if (modParam && VALID_MOD_IDS.has(modParam)) loaded.modId = modParam;
+      if (chParam != null && /^\d{1,3}$/.test(String(chParam))) {
+        const chNum = Number(chParam);
+        if (Number.isFinite(chNum) && chNum >= 0 && chNum <= 200) loaded.chapterIdx = chNum;
+      }
+      if (loaded.lens === "shizheng" && loaded.modId !== "zhengzhi") loaded.lens = "read";
+      if (loaded.lens === "gongji" && loaded.modId !== "changshi") loaded.lens = "read";
+    }
+    // 保留 cards 透镜（不再强转 read）；仅收敛非法 lens 值
+    if (!VALID_LENSES.has(loaded.lens)) loaded.lens = "read";
     if (!["sm", "md", "lg"].includes(loaded.fontScale)) loaded.fontScale = "md";
     return loaded;
   }
 
   // Audit #01: Transactional read-merge-write prevents two open tabs clobbering bookmarks/check-ins!
+  // 字段级时间戳/墓碑合并：委托 SA-04 KG_STATE_CORE.mergeStates（未就绪时走兜底浅合并）。
   function mergeIntoDisk(disk, mem) {
-    if (!disk || typeof disk !== "object") return mem;
-    const out = { ...disk, ...mem };
-    // Union bookmarks with tombstones
-    const delBm = { ...(disk.deletedBookmarks || {}) };
-    Object.entries(mem.deletedBookmarks || {}).forEach(([k, v]) => { delBm[k] = Math.max(Number(delBm[k] || 0), Number(v || 0)); });
-    const bm = {};
-    new Set([...Object.keys(disk.bookmarks || {}), ...Object.keys(mem.bookmarks || {})]).forEach((k) => {
-      const a = disk.bookmarks && disk.bookmarks[k]; const b = mem.bookmarks && mem.bookmarks[k];
-      const pick = (b && (!a || Number(b.addedAt || 0) >= Number(a.addedAt || 0))) ? b : a;
-      if (pick && (!delBm[k] || Number(pick.addedAt || 0) > delBm[k])) bm[k] = pick;
-    });
-    out.bookmarks = bm; out.deletedBookmarks = delBm;
-    // Union chapRead with tombstones
-    const delCr = { ...(disk.deletedChapRead || {}) };
-    Object.entries(mem.deletedChapRead || {}).forEach(([k, v]) => { delCr[k] = Math.max(Number(delCr[k] || 0), Number(v || 0)); });
-    const cr = {};
-    new Set([...Object.keys(disk.chapRead || {}), ...Object.keys(mem.chapRead || {})]).forEach((k) => {
-      const av = disk.chapRead && disk.chapRead[k]; const bv = mem.chapRead && mem.chapRead[k];
-      const best = Math.max(av ? (Number(av) > 1000 ? Number(av) : 1) : 0, bv ? (Number(bv) > 1000 ? Number(bv) : 1) : 0);
-      if (best > 0 && (!delCr[k] || best > delCr[k])) cr[k] = best === 1 ? true : best;
-    });
-    out.chapRead = cr; out.deletedChapRead = delCr;
-    // Union xgFavs with tombstones
-    const delXg = { ...(disk.deletedXgFavs || {}) };
-    Object.entries(mem.deletedXgFavs || {}).forEach(([k, v]) => { delXg[k] = Math.max(Number(delXg[k] || 0), Number(v || 0)); });
-    const xgTs = {}; const xgFavs = [];
-    new Set([...(Array.isArray(disk.xgFavs) ? disk.xgFavs : []), ...(Array.isArray(mem.xgFavs) ? mem.xgFavs : [])]).forEach((id) => {
-      if (!id) return;
-      const dt = (disk.xgFavTs && disk.xgFavTs[id]) ? Number(disk.xgFavTs[id]) : ((Array.isArray(disk.xgFavs) && disk.xgFavs.includes(id)) ? 1 : 0);
-      const mt = (mem.xgFavTs && mem.xgFavTs[id]) ? Number(mem.xgFavTs[id]) : ((Array.isArray(mem.xgFavs) && mem.xgFavs.includes(id)) ? 1 : 0);
-      const best = Math.max(dt, mt);
-      if (best > 0 && (!delXg[id] || best > delXg[id])) { xgFavs.push(id); xgTs[id] = best; }
-    });
-    out.xgFavs = xgFavs; out.xgFavTs = xgTs; out.deletedXgFavs = delXg;
-    // Merge focusSessions idempotently & recompute focusLogs sums
-    const fSess = { ...(disk.focusSessions || {}), ...(mem.focusSessions || {}) };
-    out.focusSessions = fSess;
-    const fLogs = { ...(disk.focusLogs || {}), ...(mem.focusLogs || {}) };
-    const sessSums = {};
-    Object.values(fSess).forEach((s) => { if (s && s.dateKey && s.mins > 0) sessSums[s.dateKey] = (sessSums[s.dateKey] || 0) + Number(s.mins); });
-    Object.entries(sessSums).forEach(([dk, sum]) => { fLogs[dk] = Math.max(Number(fLogs[dk] || 0), sum); });
-    out.focusLogs = fLogs;
-    // Merge plans respecting tombstones
-    const delPl = { ...(disk.deletedPlanIds || {}) };
-    Object.entries(mem.deletedPlanIds || {}).forEach(([k, v]) => { delPl[k] = Math.max(Number(delPl[k] || 0), Number(v || 0)); });
-    const pMap = new Map();
-    (Array.isArray(disk.plans) ? disk.plans : []).forEach((p) => { if (p && p.id && !delPl[p.id]) pMap.set(p.id, p); });
-    (Array.isArray(mem.plans) ? mem.plans : []).forEach((p) => {
-      if (!p || !p.id || delPl[p.id]) return;
-      const prev = pMap.get(p.id);
-      if (!prev || Number(p.updatedAt || 0) >= Number(prev.updatedAt || 0)) pMap.set(p.id, p);
-    });
-    out.plans = Array.from(pMap.values()); out.deletedPlanIds = delPl;
-    // Merge planLogs respecting reset timestamps
-    const rTs = { ...(disk.planResetTs || {}) };
-    Object.entries(mem.planResetTs || {}).forEach(([k, v]) => { rTs[k] = Math.max(Number(rTs[k] || 0), Number(v || 0)); });
-    const pLogs = { ...(disk.planLogs || {}) };
-    Object.entries(mem.planLogs || {}).forEach(([dk, arr]) => {
-      if (!Array.isArray(arr)) return;
-      if (Number(mem.planResetTs && mem.planResetTs[dk] || 0) > Number(disk.planResetTs && disk.planResetTs[dk] || 0)) {
-        pLogs[dk] = Array.from(new Set(arr));
-      } else {
-        pLogs[dk] = Array.from(new Set([...(Array.isArray(pLogs[dk]) ? pLogs[dk] : []), ...arr]));
-      }
-    });
-    out.planLogs = pLogs; out.planResetTs = rTs;
-    out.planSnapshots = { ...(disk.planSnapshots || {}), ...(mem.planSnapshots || {}) };
-    return out;
+    if (!disk || typeof disk !== "object") return mem || cloneDeep(defaultState);
+    return mergeStatesSafe(disk, mem, { prefer: "b", now: Date.now() });
   }
 
-  function saveState(skipCloud) {
+  let saveDebounceTimer = null;
+  let persistTimer = null;
+
+  // 仅写本机槽位，不把磁盘旧值 merge 回内存（BUG-02/CODE-01）。成功返回 true。
+  function persistLocal() {
     try {
       const k = getActiveLsKey();
-      const rawDisk = localStorage.getItem(k);
-      const disk = rawDisk ? JSON.parse(rawDisk) : null;
-      const merged = disk ? mergeIntoDisk(disk, state) : state;
-      state = merged;
       localStorage.setItem(k, JSON.stringify(state));
-    } catch (e) {}
-    if (!skipCloud && typeof scheduleCloudPush === "function") scheduleCloudPush();
+      return true;
+    } catch (e) {
+      const msg = "本地存储空间不足或写入失败，更改尚未保存，请导出备份或清理空间";
+      if (KG_UI && typeof KG_UI.toast === "function") KG_UI.toast(msg, { type: "error", duration: 0 });
+      else showToast(msg, { type: "error", durationMs: 0 });
+      return false;
+    }
+  }
+
+  function persistNow() {
+    if (saveDebounceTimer) { clearTimeout(saveDebounceTimer); saveDebounceTimer = null; }
+    if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; }
+    return persistLocal();
+  }
+
+  // opts: boolean 视为 skipCloud（兼容旧签名 saveState(true)）；对象 { debounce, skipCloud }。
+  // 非防抖路径透传 persistLocal 的 boolean：false 表示写盘失败，调用方不得再弹成功提示。
+  function saveState(opts) {
+    let skipCloud = false;
+    let debounce = false;
+    if (typeof opts === "boolean") skipCloud = opts;
+    else if (opts && typeof opts === "object") {
+      skipCloud = !!opts.skipCloud;
+      debounce = !!opts.debounce;
+    }
+    let ok = true;
+    if (debounce) {
+      if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = setTimeout(() => { saveDebounceTimer = null; persistLocal(); }, 180);
+    } else {
+      if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; }
+      ok = persistLocal();
+    }
+    if (!skipCloud && ok && typeof scheduleCloudPush === "function") scheduleCloudPush();
+    return ok;
   }
 
   function syncHash() {
     try {
+      const { view: curView, params } = parseRouteHash();
+      // 保留 `#xuangang?...` / `#lectures?mod=&ch=` 的查询参数；仅当视图名变化时才重写。
+      if (state.view === "xuangang" && curView === "xuangang") return;
+      if (state.view === "lectures" && curView === "lectures") return;
       if (window.location.hash !== `#${state.view}`) {
         window.history.replaceState(null, "", `#${state.view}`);
       }
     } catch (e) {}
+  }
+
+  // 弹窗统一走 KG_UI 栈（SA-05）；未就绪时本地 hidden 兜底。
+  function openModal(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (KG_UI && typeof KG_UI.open === "function") KG_UI.open(el);
+    else el.hidden = false;
+  }
+
+  function closeModal(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (KG_UI && typeof KG_UI.close === "function") KG_UI.close(el);
+    else el.hidden = true;
+  }
+
+  function topModalId() {
+    if (KG_UI && typeof KG_UI.getStack === "function") {
+      const stack = KG_UI.getStack();
+      return stack.length ? stack[stack.length - 1].id : null;
+    }
+    const open = Array.from(document.querySelectorAll(".modal-overlay:not([hidden])"));
+    return open.length ? open[open.length - 1].id : null;
   }
 
   function applyThemeAndComfort() {
@@ -853,7 +959,7 @@
         <div style="font-weight:800;color:var(--accent-text);margin-bottom:6px;">参考答案：${escHtml(q.ans)}</div>
         <div style="font-size:13.8px;line-height:1.72;color:var(--text-secondary);white-space:pre-line;">${escHtml(q.exp)}</div>
       </div>`;
-    document.getElementById("refModal").hidden = false;
+    openModal("refModal");
   };
 
   window.setPolCompare = function (mode) {
@@ -914,7 +1020,7 @@
   };
 
   window.jumpCrossSearch = function (modIdx, kw) {
-    document.getElementById("searchModal").hidden = false;
+    openModal("searchModal");
     const inp = document.getElementById("globalSearchInput");
     if (inp) inp.value = kw || "";
     runGlobalSearch(kw || "");
@@ -933,7 +1039,7 @@
         <button class="btn btn-sm btn-primary" onclick="document.getElementById('refModal').hidden=true;KG.setView('lectures',{lens:'read'})">去精读对应模块讲义 →</button>
         <button class="btn btn-sm" onclick="document.getElementById('refModal').hidden=true;KG.setView('pitfalls')">去查 305 条避坑指南</button>
       </div>`;
-    document.getElementById("refModal").hidden = false;
+    openModal("refModal");
   };
 
   window.setQuantYear = function (yr) {
@@ -1496,30 +1602,34 @@
   };
   const SL_ROUTE_PRESETS = {
     "A类": {
-      key: "A类", label: "A类 · 省市综合线", badge: "大作文 100% 必考",
+      key: "A类", label: "A类 · 省市级综合管理岗", badge: "大作文 100% 必考",
+      roleDesc: "省市级综合管理岗（大作文 100% 必考，议论文 + 概括 + 公文三足鼎立）",
       timeline: "读材30m → Q1(18m) → Q2(22m) → Q3公文(25m) → Q4作文(50m) → 检查5m",
-      desc: "大作文均值 41.6 分占近半壁江山，必须死守 50 分钟完整立意与“五段三分”成篇时间。",
+      desc: "省市级综合管理岗，大作文成篇权重高，必须死守 50 分钟完成立意与“五段三分”成篇时间。",
       pace: { read: 30, q1: 18, q2: 22, q3: 25, q4: 50, check: 5 },
     },
     "B类": {
-      key: "B类", label: "B类 · 县区执法线", badge: "公文反超推荐",
+      key: "B类", label: "B类 · 县乡机关岗", badge: "公文权重反超",
+      roleDesc: "县乡级机关（不含行政执法类）：公文/应用文分值权重反超，近年多以长篇应用文替代大作文",
       timeline: "读材28m → Q1(18m) → Q2(24m) → Q3公文(30m) → Q4(45m) → 检查5m",
-      desc: "公文/应用文均值 31.9 分反超大作文（29.7 分），给 Q3 应用文留足格式与逻辑打磨时间。",
+      desc: "县乡级机关（不含行政执法类），公文/应用文权重反超大作文，给 Q3 应用文留足格式与逻辑打磨时间。",
       pace: { read: 28, q1: 18, q2: 24, q3: 30, q4: 45, check: 5 },
     },
     "C类": {
-      key: "C类", label: "C类 · 乡镇基层线", badge: "公文 100% 必考",
+      key: "C类", label: "C类 · 行政执法岗", badge: "实务应用文为主",
+      roleDesc: "行政执法类：聚焦基层概括、群众工作对策与基层实务应用文，大作文频次低",
       timeline: "读材26m → Q1(18m) → Q2(26m) → Q3公文(32m) → Q4长应用文/作文(43m) → 检查5m",
-      desc: "概括（32.9 分）+ 对策（12.1 分）+ 公文（35.0 分）合计 80 分，大作文出现率仅 43%。",
+      desc: "行政执法类，聚焦基层概括、群众工作对策与实务应用文，按概括 + 对策 + 公文的实务结构准备。",
       pace: { read: 26, q1: 18, q2: 26, q3: 32, q4: 43, check: 5 },
     },
   };
+  // 真实满分：Q1 概括 15、Q2 综合分析/对策 20、Q3 公文 25、Q4 大作文 40（合计 100）。
   const SL_TYPE_META = [
-    { key: "single", field: "avgSingle", name: "单一概括", color: "#3B82F6", tip: "采分点密度最高，先读懂“做法/变化/成效”词干", actionLabel: "规范词速查 →", slTab: "dict" },
-    { key: "analysis", field: "avgAnalysis", name: "综合分析", color: "#8B5CF6", tip: "黄金三段论：释义本质 → 多维拆解 → 结论落实", actionLabel: "审题精讲 →", slTab: "exam" },
-    { key: "policy", field: "avgPolicy", name: "提出对策", color: "#10B981", tip: "25–26 年 Q2 全线锁定“问题 + 建议”一题两问", actionLabel: "书面化改写 →", slTab: "tips" },
-    { key: "gongwen", field: "avgGongwen", name: "公文 / 应用文", color: "#F59E0B", tip: "独立拆全 62 类文种与小分支，守住格式四要素不丢白分", actionLabel: "公文范文 (62) →", slTab: "blueprints" },
-    { key: "essay", field: "avgEssay", name: "压轴大作文", color: "#EF4444", tip: "A 类 100% 必考，杜绝套话模板，融入本土案例", actionLabel: "金句与安徽案例 →", slTab: "sucai" },
+    { key: "single", field: "avgSingle", name: "单一概括", color: "#3B82F6", fullMark: 15, tip: "采分点密度最高，先读懂“做法/变化/成效”词干", actionLabel: "规范词速查 →", slTab: "dict" },
+    { key: "analysis", field: "avgAnalysis", name: "综合分析", color: "#8B5CF6", fullMark: 20, tip: "黄金三段论：释义本质 → 多维拆解 → 结论落实", actionLabel: "审题精讲 →", slTab: "exam" },
+    { key: "policy", field: "avgPolicy", name: "提出对策", color: "#10B981", fullMark: 20, tip: "25–26 年 Q2 全线锁定“问题 + 建议”一题两问", actionLabel: "书面化改写 →", slTab: "tips" },
+    { key: "gongwen", field: "avgGongwen", name: "公文 / 应用文", color: "#F59E0B", fullMark: 25, tip: "独立拆全 62 类文种与小分支，守住格式四要素不丢白分", actionLabel: "公文范文 (62) →", slTab: "blueprints" },
+    { key: "essay", field: "avgEssay", name: "压轴大作文", color: "#EF4444", fullMark: 40, tip: "A 类 100% 必考，杜绝套话模板，融入本土案例", actionLabel: "金句与安徽案例 →", slTab: "sucai" },
   ];
   const SL_PACE_LABELS = [
     { key: "read", label: "通读与标注材料", min: 15, max: 45 },
@@ -1537,29 +1647,29 @@
   ];
 
   function computeShenlunProjection() {
-    const sl = PLATFORM.shenlun || {};
-    const abcStats = sl.abcStats || [];
+    let abcStats = [];
+    if (KG_CONTENT_LOADER && typeof KG_CONTENT_LOADER.getSlAbcView === "function") {
+      try {
+        const view = KG_CONTENT_LOADER.getSlAbcView();
+        if (view && Array.isArray(view.abcStats)) abcStats = view.abcStats;
+      } catch (_) {}
+    }
+    if (!abcStats.length) abcStats = (PLATFORM.shenlun || {}).abcStats || [];
     const active = abcStats.find((r) => r.pt === state.slSitPt) || abcStats[0] || {
-      pt: "A类", paperCount: 16, avgSingle: 28.3, avgAnalysis: 5.2, avgPolicy: 1.3, avgGongwen: 23.9, avgEssay: 41.6, essayRate: 100, gongwenRate: 88, roleDesc: "",
+      pt: "A类", paperCount: 16, avgSingle: 28.3, avgAnalysis: 5.2, avgPolicy: 1.3, avgGongwen: 23.9, avgEssay: 41.6, essayRate: 100, gongwenRate: 88,
+      roleDesc: "省市级综合管理岗（大作文 100% 必考，议论文 + 概括 + 公文三足鼎立）",
     };
-    const rawSum = SL_TYPE_META.reduce((acc, m) => acc + Number(active[m.field] || 0), 0) || 100;
-    const normFactor = 100 / rawSum;
-    let totalScore = 0;
-    let smallScore = 0;
-    let smallFull = 0;
+    let totalScore = 0, totalFull = 0, smallScore = 0, smallFull = 0;
     const rows = SL_TYPE_META.map((m) => {
-      const rawAvg = Number(active[m.field] || 0);
-      const normAvg = rawAvg * normFactor;
+      const meanAvg = Number(active[m.field] || 0); // 历史实证均值，仅作参考，不再作满分分母
       const pct = Math.max(40, Math.min(92, Number((state.slSitPcts && state.slSitPcts[m.key]) ?? 70)));
-      const est = normAvg * (pct / 100);
-      totalScore += est;
-      if (m.key === "single" || m.key === "analysis" || m.key === "policy") {
-        smallScore += est;
-        smallFull += rawAvg;
-      }
-      return { ...m, rawAvg, normAvg, pct, estScore: est };
+      const fullMark = Number(m.fullMark || 20);
+      const est = fullMark * pct / 100;
+      totalScore += est; totalFull += fullMark;
+      if (m.key !== "essay") { smallScore += est; smallFull += fullMark; }
+      return { ...m, meanAvg, pct, estScore: est, fullMark };
     });
-    return { active, rawSum, rows, totalScore, smallScore, smallFull };
+    return { active, rows, totalScore, totalFull, smallScore, smallFull };
   }
 
   function renderShenlunAbcCompareSvg(abcStats) {
@@ -1648,12 +1758,12 @@
         <td style="font-weight:700;color:var(--text);">${escHtml(p.title || p.id)}</td>
         <td>${(p.themes || []).map((t) => `<span class="pill" style="margin:1px 3px 1px 0;">${escHtml(t)}</span>`).join("")}</td>
         <td style="font-size:12px;color:var(--text-secondary);line-height:1.55;">${(p.qs || []).map((q) => `Q${q.qno}(${q.score}分·${escHtml(q.kaodian || "真题")})`).join(" ｜ ")}</td>
-        <td><button type="button" class="btn btn-sm" onclick="KG.jumpToSlPaper('${escHtml(p.id)}')">审题精讲 →</button></td>
+        <td><button type="button" class="btn btn-sm" data-sl-pid="${escHtml(p.id)}" onclick="KG.jumpToSlPaper(this.dataset.slPid)">审题精讲 →</button></td>
       </tr>`).join("");
   }
 
   function patchShenlunProjection() {
-    const { active, rows, totalScore, smallScore, smallFull } = computeShenlunProjection();
+    const { active, rows, totalScore, totalFull, smallScore, smallFull } = computeShenlunProjection();
     document.querySelectorAll("#slScorePresetBar button[data-sl-preset]").forEach((b) => {
       b.classList.toggle("btn-primary", b.dataset.slPreset === state.slSitPreset);
     });
@@ -1663,8 +1773,8 @@
       const pctEl = document.getElementById(`slPctVal-${r.key}`);
       if (pctEl) pctEl.textContent = `${r.pct}%`;
       const estEl = document.getElementById(`slEstScore-${r.key}`);
-      if (estEl) estEl.textContent = `${r.estScore.toFixed(1)} 分`;
-      const delta = r.estScore - r.normAvg * 0.62;
+      if (estEl) estEl.textContent = `${r.estScore.toFixed(1)} / ${r.fullMark} 分`;
+      const delta = r.estScore - r.meanAvg * 0.62;
       const dEl = document.getElementById(`slEstDelta-${r.key}`);
       if (dEl) {
         const di = formatDeltaInfo(delta);
@@ -1673,15 +1783,15 @@
       }
     });
     const totEl = document.getElementById("slScoreTotalVal");
-    if (totEl) totEl.textContent = `${totalScore.toFixed(1)} 分`;
+    if (totEl) totEl.textContent = `${totalScore.toFixed(1)} / ${totalFull} 分`;
     const smallEl = document.getElementById("slSmallScoreVal");
-    if (smallEl) smallEl.textContent = `${smallScore.toFixed(1)} / ${smallFull.toFixed(1)} 分`;
+    if (smallEl) smallEl.textContent = `${smallScore.toFixed(1)} / ${smallFull} 分`;
     const gwRow = rows.find((r) => r.key === "gongwen");
     const gwEl = document.getElementById("slGwStatVal");
-    if (gwEl && gwRow) gwEl.textContent = `${gwRow.estScore.toFixed(1)} / ${active.avgGongwen.toFixed(1)} 分`;
+    if (gwEl && gwRow) gwEl.textContent = `${gwRow.estScore.toFixed(1)} / ${gwRow.fullMark} 分`;
     const esRow = rows.find((r) => r.key === "essay");
     const esEl = document.getElementById("slEssayStatVal");
-    if (esEl && esRow) esEl.textContent = `${esRow.estScore.toFixed(1)} / ${active.avgEssay.toFixed(1)} 分`;
+    if (esEl && esRow) esEl.textContent = `${esRow.estScore.toFixed(1)} / ${esRow.fullMark} 分`;
   }
 
   function renderShenlunSituation() {
@@ -1689,13 +1799,13 @@
     const abcStats = sl.abcStats || [];
     const papers = sl.papers || [];
     const daysLeft = Math.max(0, Math.ceil((new Date(state.examDate).getTime() - Date.now()) / 86400000));
-    const { active, rawSum, rows, totalScore, smallScore, smallFull } = computeShenlunProjection();
+    const { active, rows, totalScore, totalFull, smallScore, smallFull } = computeShenlunProjection();
     const { sum, ok, advice } = getSlPaceSummary();
     const activeRouteKey = getActiveSlRouteKey();
-    const gwRow = rows.find((r) => r.key === "gongwen") || { estScore: 0 };
-    const esRow = rows.find((r) => r.key === "essay") || { estScore: 0 };
+    const gwRow = rows.find((r) => r.key === "gongwen") || { estScore: 0, fullMark: 25 };
+    const esRow = rows.find((r) => r.key === "essay") || { estScore: 0, fullMark: 40 };
 
-    const topTwo = [...rows].sort((a, b) => b.rawAvg - a.rawAvg).slice(0, 2);
+    const topTwo = [...rows].sort((a, b) => b.meanAvg - a.meanAvg).slice(0, 2);
     const recentSix = papers.filter((p) => /^202[56]-[ABC]类$/.test(p.id));
     const themeMap = {};
     papers.forEach((p) => (p.themes || []).forEach((t) => { themeMap[t] = (themeMap[t] || 0) + 1; }));
@@ -1734,7 +1844,7 @@
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             <div class="sl-sit-tracks" role="tablist" aria-label="切换申论卷别">
-              ${abcStats.map((r) => `<button type="button" class="sl-track-btn ${active.pt === r.pt ? "active" : ""}" onclick="KG.setSlSitPt('${escHtml(r.pt)}')">${escHtml(r.pt)} (${r.paperCount}卷)</button>`).join("")}
+              ${abcStats.map((r) => `<button type="button" class="sl-track-btn ${active.pt === r.pt ? "active" : ""}" data-sl-pt="${escHtml(r.pt)}" onclick="KG.setSlSitPt(this.dataset.slPt)">${escHtml(r.pt)} (${r.paperCount}卷)</button>`).join("")}
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;" id="slScorePresetBar">
               ${Object.values(SL_SCORE_PRESETS).map((pr) => `<button type="button" class="btn btn-sm ${state.slSitPreset === pr.key ? "btn-primary" : ""}" data-sl-preset="${pr.key}" onclick="KG.applySlScorePreset('${pr.key}')">${escHtml(pr.label)}</button>`).join("")}
@@ -1745,22 +1855,22 @@
         <div class="score-summary-strip">
           <div class="score-stat-box is-highlight">
             <div class="score-stat-lbl">${escHtml(active.pt)} · 预计申论总分</div>
-            <div class="score-stat-val" id="slScoreTotalVal">${totalScore.toFixed(1)} 分</div>
-            <div class="score-stat-sub">按 100 分制折算 · 样本 ${active.paperCount} 卷实证均值</div>
+            <div class="score-stat-val" id="slScoreTotalVal">${totalScore.toFixed(1)} / ${totalFull} 分</div>
+            <div class="score-stat-sub">按真实满分 100 分测算 · 样本 ${active.paperCount} 卷实证均值仅作参考</div>
           </div>
           <div class="score-stat-box">
             <div class="score-stat-lbl">小题核心盘（概括 + 分析 + 对策）</div>
-            <div class="score-stat-val" id="slSmallScoreVal" style="color:var(--accent-text);">${smallScore.toFixed(1)} / ${smallFull.toFixed(1)} 分</div>
+            <div class="score-stat-val" id="slSmallScoreVal" style="color:var(--accent-text);">${smallScore.toFixed(1)} / ${smallFull} 分</div>
             <div class="score-stat-sub">客观采分最稳 · 决定基本盘下限</div>
           </div>
           <div class="score-stat-box">
             <div class="score-stat-lbl">公文 / 应用文目标（出现率 ${active.gongwenRate}%）</div>
-            <div class="score-stat-val" id="slGwStatVal">${gwRow.estScore.toFixed(1)} / ${Number(active.avgGongwen).toFixed(1)} 分</div>
+            <div class="score-stat-val" id="slGwStatVal">${gwRow.estScore.toFixed(1)} / ${gwRow.fullMark} 分</div>
             <div class="score-stat-sub">独立拆全 62 类文种 · 格式四要素零白丢</div>
           </div>
           <div class="score-stat-box">
             <div class="score-stat-lbl">压轴大作文目标（出现率 ${active.essayRate}%）</div>
-            <div class="score-stat-val" id="slEssayStatVal">${esRow.estScore.toFixed(1)} / ${Number(active.avgEssay).toFixed(1)} 分</div>
+            <div class="score-stat-val" id="slEssayStatVal">${esRow.estScore.toFixed(1)} / ${esRow.fullMark} 分</div>
             <div class="score-stat-sub">${active.essayRate === 100 ? "本卷必考 · 五段三分死守一类下" : "部分年份以长篇应用文替代"}</div>
           </div>
         </div>
@@ -1768,7 +1878,7 @@
         <div class="roi-diag-strip">
           <span class="roi-diag-lbl">${escHtml(active.pt)} 优先抢分</span>
           <span class="roi-diag-items">
-            ${topTwo.map((r, i) => `${i > 0 ? `<span class="roi-diag-sep">·</span>` : ""}<button type="button" class="roi-diag-link" onclick="KG.setSlTab('${r.slTab}');KG.setView('lectures',{subject:'shenlun'})">${escHtml(r.name)}（均值 ${r.rawAvg.toFixed(1)} 分）→</button>`).join("")}
+            ${topTwo.map((r, i) => `${i > 0 ? `<span class="roi-diag-sep">·</span>` : ""}<button type="button" class="roi-diag-link" onclick="KG.setSlTab('${r.slTab}');KG.setView('lectures',{subject:'shenlun'})">${escHtml(r.name)}（均值 ${r.meanAvg.toFixed(1)} 分）→</button>`).join("")}
           </span>
         </div>
 
@@ -1785,17 +1895,17 @@
             </thead>
             <tbody>
               ${rows.map((r) => {
-                const di = formatDeltaInfo(r.estScore - r.normAvg * 0.62);
+                const di = formatDeltaInfo(r.estScore - r.meanAvg * 0.62);
                 return `
                   <tr>
                     <td><span style="display:inline-flex;align-items:center;gap:7px;white-space:nowrap;"><i style="width:9px;height:9px;border-radius:3px;background:${r.color};display:inline-block;"></i><strong>${escHtml(r.name)}</strong></span></td>
-                    <td><strong style="color:var(--accent-text);">${r.rawAvg.toFixed(1)} 分</strong>${r.key === "gongwen" ? ` <span class="pill" style="margin-left:4px;">${active.gongwenRate}% 出现</span>` : r.key === "essay" ? ` <span class="pill" style="margin-left:4px;">${active.essayRate}% 出现</span>` : ""}</td>
+                    <td><strong style="color:var(--accent-text);">${r.meanAvg.toFixed(1)} 分</strong>${r.key === "gongwen" ? ` <span class="pill" style="margin-left:4px;">${active.gongwenRate}% 出现</span>` : r.key === "essay" ? ` <span class="pill" style="margin-left:4px;">${active.essayRate}% 出现</span>` : ""}</td>
                     <td style="white-space:nowrap;">
                       <input type="range" class="score-target-range" id="slPctSlider-${r.key}" min="40" max="92" value="${r.pct}" oninput="KG.setSlTargetPct('${r.key}', this.value)" />
                       <strong id="slPctVal-${r.key}" style="margin-left:6px;font-family:var(--font-mono);">${r.pct}%</strong>
                     </td>
                     <td style="white-space:nowrap;">
-                      <strong id="slEstScore-${r.key}" style="color:var(--accent-text);font-size:14px;">${r.estScore.toFixed(1)} 分</strong><br/>
+                      <strong id="slEstScore-${r.key}" style="color:var(--accent-text);font-size:14px;">${r.estScore.toFixed(1)} / ${r.fullMark} 分</strong><br/>
                       <span id="slEstDelta-${r.key}" class="score-delta ${di.cls}" style="margin-left:0;margin-top:2px;">${di.text}</span>
                     </td>
                     <td style="font-size:12.4px;color:var(--text-secondary);">
@@ -1817,7 +1927,7 @@
         </div>
 
         <div class="provenance-box">
-          <strong>统计口径与数据边界声明：</strong>① 样本底座为安徽省考 <strong>${PLATFORM.meta.shenlunTotalAnalyzed || 46} 套真题实证统计</strong>（A 类 16 卷 · B 类 16 卷 · C 类 7 卷共 39 卷主卷，外加定向选调生及乡镇专项等 7 卷补充样本）；② ${escHtml(active.pt)} 五类题型独立均值之和为 ${rawSum.toFixed(1)} 分（因小数四舍五入与特殊年份微调），上方“预计申论总分”已按 100 分制等比归一化；③ 基准对比线（` + "`vs 均`" + `）按常规进面参考线 62% 测算，用于直观衡量各板块盈亏。
+          <strong>统计口径与数据边界声明：</strong>① 样本底座为安徽省考 <strong>${PLATFORM.meta.shenlunTotalAnalyzed || 46} 套真题实证统计</strong>（A 类 16 卷 · B 类 16 卷 · C 类 7 卷共 39 卷主卷，外加定向选调生及乡镇专项等 7 卷补充样本）；② 预计得分按真实满分测算：概括 15 分、综合分析/对策 20 分、公文/应用文 25 分、大作文 40 分（合计 100 分），历史实证均值仅作参考、不作满分分母；③ 基准对比线（` + "`vs 均`" + `）按常规进面参考线 62% 测算，用于直观衡量各板块盈亏。
         </div>
       </div>
 
@@ -1912,7 +2022,7 @@
               ${recentSix.map((p) => {
                 const qCell = (q) => q ? `<strong>${q.score}分</strong> · ${escHtml(q.kaodian || "")}<br/><span style="font-size:11.6px;color:var(--text-muted);">${escHtml(String(q.stem || "").slice(0, 26))}${String(q.stem || "").length > 26 ? "…" : ""}</span>` : "—";
                 return `<tr>
-                  <td style="white-space:nowrap;"><button type="button" class="roi-diag-link" onclick="KG.jumpToSlPaper('${escHtml(p.id)}')">${escHtml(p.id)} →</button></td>
+                  <td style="white-space:nowrap;"><button type="button" class="roi-diag-link" data-sl-pid="${escHtml(p.id)}" onclick="KG.jumpToSlPaper(this.dataset.slPid)">${escHtml(p.id)} →</button></td>
                   <td style="font-size:12px;">${(p.themes || []).map((t) => escHtml(t)).join(" · ")}</td>
                   <td style="font-size:12px;">${qCell(p.qs[0])}</td>
                   <td style="font-size:12px;">${qCell(p.qs[1])}</td>
@@ -1933,7 +2043,7 @@
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
           <h2 style="margin:0;font-size:16.5px;">平台 ${papers.length} 卷安徽申论真题全景索引（2022–2026）</h2>
           <div style="display:flex;flex-wrap:wrap;gap:5px;" id="slSitFilterBar">
-            ${filterTabs.map((ft) => `<button type="button" class="btn btn-sm ${state.slSitFilter === ft.id ? "btn-primary" : ""}" data-sl-f="${escHtml(ft.id)}" onclick="KG.setSlSitFilter('${escHtml(ft.id)}')">${escHtml(ft.label)}</button>`).join("")}
+            ${filterTabs.map((ft) => `<button type="button" class="btn btn-sm ${state.slSitFilter === ft.id ? "btn-primary" : ""}" data-sl-f="${escHtml(ft.id)}" onclick="KG.setSlSitFilter('${jsSafeId(ft.id)}')">${escHtml(ft.label)}</button>`).join("")}
           </div>
         </div>
         <div class="glass-table-wrap">
@@ -1973,8 +2083,19 @@
   }
 
   function getSlLectureHtml(sl, qid) {
-    if (!sl || !sl.lectures || !qid) return "";
-    return sl.lectures[qid] || "";
+    if (!sl || !qid) return "";
+    if (KG_CONTENT_LOADER && typeof KG_CONTENT_LOADER.getSlLectureHtml === "function") {
+      try { return KG_CONTENT_LOADER.getSlLectureHtml(sl, qid) || ""; } catch (_) {}
+    }
+    // 本地兜底：严格只取 sl.lectures[qid]，不做猜测式回退。
+    return (sl && sl.lectures && sl.lectures[qid]) || "";
+  }
+
+  function getExternalLecturesHtml(sl) {
+    if (KG_CONTENT_LOADER && typeof KG_CONTENT_LOADER.getExternalLecturesHtml === "function") {
+      try { return KG_CONTENT_LOADER.getExternalLecturesHtml(sl) || ""; } catch (_) {}
+    }
+    return "";
   }
 
   function fmtFlagChip(label, val, yesTxt, noTxt) {
@@ -2042,11 +2163,11 @@
         <div class="gw-tabs" id="slBpCatBar" role="tablist" aria-label="按公文类别筛选">
           ${catTabs.map((c) => {
             const cnt = c === "all" ? docs.length : docs.filter((d) => d.cat === c).length;
-            return `<button type="button" class="gw-tab ${activeCat === c ? "active" : ""}" data-bp-cat="${escHtml(c)}" onclick="KG.setSlBpCat('${escHtml(c)}')">${c === "all" ? `全部 (${cnt})` : `${escHtml(c)} (${cnt})`}</button>`;
+            return `<button type="button" class="gw-tab ${activeCat === c ? "active" : ""}" data-bp-cat="${escHtml(c)}" onclick="KG.setSlBpCat(this.dataset.bpCat)">${c === "all" ? `全部 (${cnt})` : `${escHtml(c)} (${cnt})`}</button>`;
           }).join("")}
         </div>
         <div class="gw-type-pills" role="tablist" aria-label="选择申论公文或小分支文种">
-          ${filtered.map((d) => `<button type="button" class="gw-pill ${active && d.id === active.id ? "active" : ""}" data-sl-bp-id="${escHtml(d.id)}" onclick="KG.setSlBpId('${escHtml(d.id)}')">${escHtml(d.name)}</button>`).join("")}
+          ${filtered.map((d) => `<button type="button" class="gw-pill ${active && d.id === active.id ? "active" : ""}" data-sl-bp-id="${escHtml(d.id)}" onclick="KG.setSlBpId('${jsSafeId(d.id)}')">${escHtml(d.name)}</button>`).join("")}
         </div>
         ${active ? `
           <section class="gw-detail-card" id="slBpDetailCard">
@@ -2111,7 +2232,7 @@
           <div class="sit-mod-bar" style="margin-bottom:12px;">
             ${quickPapers.map((p) => {
               const hasLec = p.qs.some((q) => Boolean(getSlLectureHtml(sl, q.id)));
-              return `<button type="button" class="btn btn-sm ${p.id === activePaper.id ? "btn-primary" : ""}" onclick="KG.setSlPaper('${escHtml(p.id)}')">${escHtml(p.id)}${hasLec ? " ·精讲" : ""}</button>`;
+              return `<button type="button" class="btn btn-sm ${p.id === activePaper.id ? "btn-primary" : ""}" data-sl-pid="${escHtml(p.id)}" onclick="KG.setSlPaper(this.dataset.slPid)">${escHtml(p.id)}${hasLec ? " ·精讲" : ""}</button>`;
             }).join("")}
           </div>` : ""}
         <div style="display:flex;flex-direction:column;gap:14px;">
@@ -2133,13 +2254,14 @@
                 </details>
               </div>`;
           }).join("")}
-        </div>`;
+        </div>
+        ${getExternalLecturesHtml(sl)}`;
     } else if (state.slTab === "dict") {
       body = `
         <div class="card">
           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
             <div style="display:flex;flex-wrap:wrap;gap:5px;" id="slNormCatBar">
-              ${cats.map((c) => `<button class="btn btn-sm ${state.slNormCat === c ? "btn-primary" : ""}" data-sl-cat="${escHtml(c)}" onclick="KG.setSlNormCat('${escHtml(c)}')">${c === "all" ? `全部分类 (${normDict.length})` : escHtml(c)}</button>`).join("")}
+              ${cats.map((c) => `<button class="btn btn-sm ${state.slNormCat === c ? "btn-primary" : ""}" data-sl-cat="${escHtml(c)}" onclick="KG.setSlNormCat(this.dataset.slCat)">${c === "all" ? `全部分类 (${normDict.length})` : escHtml(c)}</button>`).join("")}
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <input type="search" id="slNormInput" value="${escHtml(state.slNormSearch)}" oninput="KG.setSlNormSearch(this.value)" placeholder="搜索口语原词或规范得分词…" style="padding:6px 12px;border-radius:8px;border:1px solid var(--border-strong);background:var(--surface-elevated);color:var(--text);min-width:200px;" />
@@ -3057,7 +3179,7 @@
         <details class="ed-toc-group" open>
           <summary><span>★ 已收藏专题</span><span style="font-size:11px;color:var(--text-muted);">${bmItems.length}</span></summary>
           <div class="ed-toc-group-body">
-            ${bmItems.map((b) => `<button type="button" class="kp-tree-btn ${active && active.id === b.refId ? "active" : ""}" onclick="KG.setSzTopic('${escHtml(b.refId)}')"><span class="kp-tree-label">★ ${escHtml(b.title)}</span></button>`).join("")}
+            ${bmItems.map((b) => `<button type="button" class="kp-tree-btn ${active && active.id === b.refId ? "active" : ""}" onclick="KG.setSzTopic('${jsSafeId(b.refId)}')"><span class="kp-tree-label">★ ${escHtml(b.title)}</span></button>`).join("")}
           </div>
         </details>` : "";
       return `${searchBox}${bmBlock}${groups || `<div style="padding:10px;font-size:12px;color:var(--text-muted);">${escHtml(pk.emptyMsg)}</div>`}`;
@@ -3163,7 +3285,7 @@
         <details class="ed-toc-group" open>
           <summary><span>★ 已收藏法规/增补</span><span style="font-size:11px;color:var(--text-muted);">${csBmItems.length}</span></summary>
           <div class="ed-toc-group-body">
-            ${csBmItems.map((b) => `<button type="button" class="kp-tree-btn ${actId === b.refId ? "active" : ""}" onclick="KG.setCsExtraTopic('${escHtml(b.refId)}')"><span class="kp-tree-label">★ ${escHtml(b.title)}</span></button>`).join("")}
+            ${csBmItems.map((b) => `<button type="button" class="kp-tree-btn ${actId === b.refId ? "active" : ""}" onclick="KG.setCsExtraTopic('${jsSafeId(b.refId)}')"><span class="kp-tree-label">★ ${escHtml(b.title)}</span></button>`).join("")}
           </div>
         </details>` : "";
       const csAllCnt = CHANGSHI_EXTRA.parts.reduce((a, pt) => a + (pt.topics || []).length, 0);
@@ -3409,14 +3531,14 @@
               <span class="pit-compact-dot" style="background:${MOD_EDITORIAL_COLORS[p.mod.id] || "#007AFF"};"></span>
               <span class="pit-compact-title">${p.name}</span>
               <span class="sev-tag sev-${p.sev.level}">${p.sev.label}</span>
-              <button type="button" class="pit-st-btn is-st-${st}" onclick="event.preventDefault();event.stopPropagation();KG.cyclePitMastery('${p.uid}', this)">${PIT_STATE_LABELS[st]}</button>
+              <button type="button" class="pit-st-btn is-st-${st}" onclick="event.preventDefault();event.stopPropagation();KG.cyclePitMastery('${jsSafeId(p.uid)}', this)">${PIT_STATE_LABELS[st]}</button>
             </summary>
             <div class="pit-compact-body">
               ${p.trapHtml ? `<div>${p.trapHtml}</div>` : ""}
               ${p.fixHtml ? `<div class="pit-card-fix" style="margin-top:8px;"><strong>铁律：</strong>${p.fixHtml}</div>` : ""}
               <div class="pit-compact-foot">
                 <button type="button" class="ed-text-link" onclick="KG.setView('lectures',{subject:'xingce',modId:'${p.mod.id}',lens:'read'${typeof p.chapterIdx === "number" ? `,chapterIdx:${p.chapterIdx}` : ""}})">回看${escHtml(p.mod.shortName)}${typeof p.chapterIdx === "number" ? `本章` : `讲义`} →</button>
-                ${p.kind === "custom" ? `<button type="button" class="ed-text-link" style="color:#DC2626;" onclick="KG.deleteCustomPit('${p.uid}')">删除此条</button>` : ""}
+                ${p.kind === "custom" ? `<button type="button" class="ed-text-link" style="color:#DC2626;" onclick="KG.deleteCustomPit('${jsSafeId(p.uid)}')">删除此条</button>` : ""}
               </div>
             </div>
           </details>`;
@@ -3432,8 +3554,8 @@
               <span class="sev-tag sev-${p.sev.level}">${p.sev.label}</span>
             </div>
             <div style="display:flex;gap:5px;align-items:center;">
-              ${p.kind === "custom" ? `<button class="ed-text-link" type="button" style="color:#DC2626;font-size:11.5px;" onclick="KG.deleteCustomPit('${p.uid}')">删</button>` : ""}
-              <button class="pit-st-btn is-st-${st}" onclick="KG.cyclePitMastery('${p.uid}', this)">${PIT_STATE_LABELS[st]}</button>
+              ${p.kind === "custom" ? `<button class="ed-text-link" type="button" style="color:#DC2626;font-size:11.5px;" onclick="KG.deleteCustomPit('${jsSafeId(p.uid)}')">删</button>` : ""}
+              <button class="pit-st-btn is-st-${st}" onclick="KG.cyclePitMastery('${jsSafeId(p.uid)}', this)">${PIT_STATE_LABELS[st]}</button>
             </div>
           </div>
           <div class="pit-card-title">${p.name}</div>
@@ -3574,11 +3696,11 @@
             <summary>
               <span class="pit-pill ${meta.cls}">${escHtml(it.sevLabel)}</span>
               <span class="pit-rc-title">${it.num ? `坑 ${it.num} · ` : ""}${escHtml(it.name)}</span>
-              <button type="button" class="pit-st-btn is-st-${st}" onclick="event.preventDefault();event.stopPropagation();KG.cycleSlPitMastery('${escHtml(it.uid)}', this)">${PIT_STATE_LABELS[st]}</button>
+              <button type="button" class="pit-st-btn is-st-${st}" onclick="event.preventDefault();event.stopPropagation();KG.cycleSlPitMastery('${jsSafeId(it.uid)}', this)">${PIT_STATE_LABELS[st]}</button>
             </summary>
             <div class="pit-rc-body">
               <div class="pit-card-fix"><strong>一秒破坑铁律：</strong>${escHtml(it.rule)}</div>
-              ${it.kind === "custom" ? `<button type="button" class="btn btn-sm" style="margin-top:6px;color:var(--crimson);" onclick="KG.deleteCustomPit('${escHtml(it.uid)}')">删除此条</button>` : ""}
+              ${it.kind === "custom" ? `<button type="button" class="btn btn-sm" style="margin-top:6px;color:var(--crimson);" onclick="KG.deleteCustomPit('${jsSafeId(it.uid)}')">删除此条</button>` : ""}
             </div>
           </details>`;
       }).join("");
@@ -3595,13 +3717,13 @@
               <span class="pit-pill ${meta.cls}">${escHtml(it.sevLabel)}</span>
               <span class="pill">${escHtml(it.badge)}</span>
             </div>
-            <button type="button" class="pit-st-btn is-st-${st}" onclick="KG.cycleSlPitMastery('${escHtml(it.uid)}', this)">${PIT_STATE_LABELS[st]}</button>
+            <button type="button" class="pit-st-btn is-st-${st}" onclick="KG.cycleSlPitMastery('${jsSafeId(it.uid)}', this)">${PIT_STATE_LABELS[st]}</button>
           </div>
           <div class="pit-card-title">${escHtml(it.name)}</div>
           <div class="pit-card-fix"><strong>一秒破坑铁律：</strong>${escHtml(it.rule)}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;">
             <button type="button" class="roi-diag-link" style="font-size:12px;" onclick="KG.setSlTab('${jumpTab}');KG.setView('lectures',{subject:'shenlun'})">${jumpLbl}</button>
-            ${it.kind === "custom" ? `<button type="button" class="btn btn-sm" style="color:var(--crimson);" onclick="KG.deleteCustomPit('${escHtml(it.uid)}')">删除</button>` : ""}
+            ${it.kind === "custom" ? `<button type="button" class="btn btn-sm" style="color:var(--crimson);" onclick="KG.deleteCustomPit('${jsSafeId(it.uid)}')">删除</button>` : ""}
           </div>
         </article>`;
     }).join("");
@@ -3850,11 +3972,11 @@
               <input type="time" id="peEnd-${escHtml(p.id)}" value="${escHtml(end)}" />
               <input type="text" id="peTitle-${escHtml(p.id)}" value="${escHtml(p.title)}" placeholder="计划名称" />
               <select id="peCat-${escHtml(p.id)}">${PLAN_CATS.map((c) => `<option value="${c.id}" ${c.id === p.cat ? "selected" : ""}>${c.label}</option>`).join("")}</select>
-              <button type="button" class="plan-submit-btn" style="height:34px;padding:0 12px;font-size:12px;" onclick="KG.saveEditPlan('${escHtml(p.id)}')">保存</button>
+              <button type="button" class="plan-submit-btn" style="height:34px;padding:0 12px;font-size:12px;" onclick="KG.saveEditPlan('${jsSafeId(p.id)}')">保存</button>
               <button type="button" class="plan-del-btn" onclick="KG.cancelEditPlan()">取消</button>
             </div>
           ` : `
-            <button type="button" class="plan-check-btn" onclick="KG.togglePlanDone('${escHtml(p.id)}', this)" aria-label="${done ? "取消打卡" : "完成打卡"}" title="${done ? "已打卡（点击取消）" : "点击打卡"}">
+            <button type="button" class="plan-check-btn" onclick="KG.togglePlanDone('${jsSafeId(p.id)}', this)" aria-label="${done ? "取消打卡" : "完成打卡"}" title="${done ? "已打卡（点击取消）" : "点击打卡"}">
               <svg viewBox="0 0 24 24"><polyline points="5 12.5 10 17.5 19 7"/></svg>
             </button>
             <div style="min-width:0;">
@@ -3869,11 +3991,11 @@
               </div>
             </div>
             <div class="plan-actions">
-              ${!done ? `<button type="button" class="plan-del-btn" onclick="KG.startFocusTimer('${escHtml(p.id)}')" title="开启倒计时专注">计时</button>` : ""}
-              ${isStaleOnce ? `<button type="button" class="plan-del-btn" onclick="KG.deferPlanToToday('${escHtml(p.id)}')" title="顺延到今日">顺延</button>` : ""}
-              ${p.cat !== "custom" ? `<button type="button" class="plan-jump-link" onclick="KG.jumpToPlanModule('${escHtml(p.cat)}')" title="直达对应讲义">去读 →</button>` : ""}
-              <button type="button" class="plan-del-btn" onclick="KG.startEditPlan('${escHtml(p.id)}')" title="编辑时间与内容">编辑</button>
-              <button type="button" class="plan-del-btn is-danger" onclick="KG.deletePlan('${escHtml(p.id)}')" title="删除">删除</button>
+              ${!done ? `<button type="button" class="plan-del-btn" onclick="KG.startFocusTimer('${jsSafeId(p.id)}')" title="开启倒计时专注">计时</button>` : ""}
+              ${isStaleOnce ? `<button type="button" class="plan-del-btn" onclick="KG.deferPlanToToday('${jsSafeId(p.id)}')" title="顺延到今日">顺延</button>` : ""}
+              ${p.cat !== "custom" ? `<button type="button" class="plan-jump-link" onclick="KG.jumpToPlanModule('${jsSafeId(p.cat)}')" title="直达对应讲义">去读 →</button>` : ""}
+              <button type="button" class="plan-del-btn" onclick="KG.startEditPlan('${jsSafeId(p.id)}')" title="编辑时间与内容">编辑</button>
+              <button type="button" class="plan-del-btn is-danger" onclick="KG.deletePlan('${jsSafeId(p.id)}')" title="删除">删除</button>
             </div>
           `}
         </div>
@@ -4162,7 +4284,11 @@
     if (stage) {
       const svg = stage.querySelector("svg");
       if (svg) {
-        svg.style.width = `${lbZoom}%`;
+        // BUG-08：按舞台像素宽度换算缩放，避免百分比宽度 + flex 收缩导致 SVG 坍塌。
+        const base = stage.clientWidth || 600;
+        const px = Math.round(base * lbZoom / 100);
+        svg.style.flex = "0 0 auto";
+        svg.style.width = `${px}px`;
         svg.style.height = "auto";
       }
     }
@@ -4196,7 +4322,7 @@
     lbIdx = Math.max(0, lbList.indexOf(fullId));
     lbZoom = 100;
     renderLightboxItem(info.svg, info.title);
-    document.getElementById("svgLightbox").hidden = false;
+    openModal("svgLightbox");
   }
 
   function openRawSvgLightbox(svgEl, title) {
@@ -4205,7 +4331,7 @@
     lbIdx = -1;
     lbZoom = 100;
     renderLightboxItem(svgEl.outerHTML, title || "矢量图解放大视图");
-    document.getElementById("svgLightbox").hidden = false;
+    openModal("svgLightbox");
   }
 
   function stepLightbox(delta) {
@@ -4233,7 +4359,7 @@
       window.__searchHitActions = [];
       const bmList = Object.values(state.bookmarks || {}).filter((b) => b && b.key && b.title).sort((a, b) => Number(b.addedAt || 0) - Number(a.addedAt || 0));
       window.__searchBmActions = bmList.map((b) => () => {
-        document.getElementById("searchModal").hidden = true;
+        closeModal("searchModal");
         if (b.lens === "shizheng" && b.refId) {
           ensureShizhengLoaded().then(() => { setView("lectures", { subject: "xingce", modId: "zhengzhi", lens: "shizheng" }); KG.setSzTopic(b.refId); }).catch(() => setView("lectures", { subject: "xingce", modId: "zhengzhi", lens: "shizheng" }));
         } else if (b.lens === "gongji" && b.refId) {
@@ -4267,7 +4393,7 @@
           tag: `避坑 · ${m.shortName}`,
           title: stripHtml(lp.title),
           action: () => {
-            document.getElementById("searchModal").hidden = true;
+            closeModal("searchModal");
             state.pitMod = m.id; state.pitSev = "all"; state.pitFilter = "all";
             state.pitSearch = ""; state.pitTargetUid = `lp_${lp.id}`;
             setView("pitfalls", { subject: "xingce" });
@@ -4285,7 +4411,7 @@
             tag: `${m.shortName} · 速查 ${ci.code}`,
             title: `${ci.code} ${ci.title}`,
             action: () => {
-              document.getElementById("searchModal").hidden = true;
+              closeModal("searchModal");
               window.__pendingRefCardId = ci.id;
               setView("lectures", { subject: "xingce", modId: m.id, chapterIdx: clampChapterIdx(m.id, mappedChap), lens: "read" });
               requestAnimationFrame(() => {
@@ -4299,23 +4425,24 @@
       m.svgIds.forEach((sid) => {
         const sv = DATA.svgs[sid];
         if (sv.title.toLowerCase().includes(q)) {
-          hits.push({ tag: `${m.shortName} · 核心图解`, title: decodeHtml(sv.title), action: () => { document.getElementById("searchModal").hidden = true; openSvgLightbox(sid); } });
+          hits.push({ tag: `${m.shortName} · 核心图解`, title: decodeHtml(sv.title), action: () => { closeModal("searchModal"); openSvgLightbox(sid); } });
         }
       });
       [...(lm.svgIds || []), ...(lm.examSvgIds || [])].forEach((sid) => {
         const sv = LEGACY.svgs[sid];
         if (sv && sv.title.toLowerCase().includes(q)) {
-          hits.push({ tag: `${m.shortName} · 随堂图解`, title: decodeHtml(sv.title), action: () => { document.getElementById("searchModal").hidden = true; openSvgLightbox(sid); } });
+          hits.push({ tag: `${m.shortName} · 随堂图解`, title: decodeHtml(sv.title), action: () => { closeModal("searchModal"); openSvgLightbox(sid); } });
         }
       });
       m.chapters.forEach((c, cIdx) => {
         c.sections.forEach((s) => {
-          if (`${c.title} ${s.title}`.replace(/<[^>]+>/g, "").toLowerCase().includes(q)) {
+          const bodyText = stripHtml(`${s.bodyHtml || s.body || ""}`);
+          if (`${c.title} ${s.title} ${bodyText}`.replace(/<[^>]+>/g, "").toLowerCase().includes(q)) {
             hits.push({
               tag: `${m.shortName} · 讲义`,
               title: `${c.title} / ${stripHtml(s.title)}`,
               action: () => {
-                document.getElementById("searchModal").hidden = true;
+                closeModal("searchModal");
                 setView("lectures", { subject: "xingce", modId: m.id, chapterIdx: cIdx, lens: "read" });
                 requestAnimationFrame(() => {
                   const el = document.getElementById(`sec-${s.id}`);
@@ -4333,7 +4460,7 @@
             tag: `${m.shortName} · 坑${p.num}`,
             title: cleanName,
             action: () => {
-              document.getElementById("searchModal").hidden = true;
+              closeModal("searchModal");
               state.pitMod = m.id; state.pitSev = "all"; state.pitFilter = "all";
               state.pitSearch = ""; state.pitTargetUid = p.uid;
               setView("pitfalls", { subject: "xingce" });
@@ -4348,7 +4475,7 @@
         hits.push({
           tag: `申论 · ${it.c}`,
           title: `${it.o} → ${it.f}`,
-          action: () => { document.getElementById("searchModal").hidden = true; state.slTab = "dict"; state.slNormSearch = term.trim(); setView("lectures", { subject: "shenlun" }); }
+          action: () => { closeModal("searchModal"); state.slTab = "dict"; state.slNormSearch = term.trim(); setView("lectures", { subject: "shenlun" }); }
         });
       }
     });
@@ -4360,7 +4487,7 @@
           tag: `申论素材 · ${sc.theme || "金句"}`,
           title: sc.title || sc.theme || "主题素材",
           action: () => {
-            document.getElementById("searchModal").hidden = true;
+            closeModal("searchModal");
             state.slTab = "sucai";
             setView("lectures", { subject: "shenlun" });
             setTimeout(() => {
@@ -4378,7 +4505,7 @@
           tag: `申论案例 · ${c.track || "本土"}`,
           title: c.title || "安徽本土案例",
           action: () => {
-            document.getElementById("searchModal").hidden = true;
+            closeModal("searchModal");
             state.slTab = "sucai";
             setView("lectures", { subject: "shenlun" });
             setTimeout(() => {
@@ -4396,7 +4523,7 @@
           tag: `时政 · ${tp.partTitle}`,
           title: `${tp.code} ${tp.title}`,
           action: () => {
-            document.getElementById("searchModal").hidden = true;
+            closeModal("searchModal");
             state.view = "lectures"; state.subject = "xingce";
             KG.setSzTopic(tp.id);
           }
@@ -4410,7 +4537,7 @@
           tag: `公基 · ${tp.partTitle}`,
           title: `${tp.code} ${tp.title}`,
           action: () => {
-            document.getElementById("searchModal").hidden = true;
+            closeModal("searchModal");
             state.view = "lectures"; state.subject = "xingce";
             KG.setCsExtraTopic(tp.id);
           }
@@ -4427,7 +4554,7 @@
             tag: `申论公文 · ${doc.cat || "范文"}`,
             title: doc.name || "公文范文",
             action: () => {
-              document.getElementById("searchModal").hidden = true;
+              closeModal("searchModal");
               state.slBpCat = "all";
               state.slBpId = doc.id;
               state.slTab = "blueprints";
@@ -4454,7 +4581,7 @@
           tag: `申论避坑 · ${sp.cat}`,
           title: `坑 ${sp.num} · ${sp.title}`,
           action: () => {
-            document.getElementById("searchModal").hidden = true;
+            closeModal("searchModal");
             state.slPitCat = "all";
             state.slPitSev = "all";
             state.slPitFilter = "all";
@@ -4479,13 +4606,13 @@
     const xgBarHtml = q.length >= 2
       ? `<div class="search-xg-bar"><span style="font-size:12.2px;color:var(--text-muted);">想查招录岗位？</span><button type="button" class="btn btn-sm" id="btnSearchXgJump">去选岗搜索「${escHtml(term.trim())}」 →</button></div>`
       : "";
-    const shown = hits.slice(0, 40);
+    const shown = hits.slice(0, 50);
     window.__searchHitActions = shown.map((h) => h.action);
     if (!shown.length) {
       box.innerHTML = `<div style="padding:14px;color:var(--text-muted);">未找到匹配的讲义或避坑内容（共 0 条）。</div>${xgBarHtml}`;
     } else {
       searchFocusIdx = 0;
-      box.innerHTML = `<div class="search-meta-bar"><span>共找到 <strong>${hits.length}</strong> 条结果${hits.length > 40 ? "（显示前 40 条）" : ""}</span><span>↑↓ 切换 · Enter 直达</span></div>` +
+      box.innerHTML = `<div class="search-meta-bar"><span>共找到 <strong>${hits.length}</strong> 条结果${hits.length > 50 ? "（显示前 50 条）" : ""}</span><span>↑↓ 切换 · Enter 直达</span></div>` +
         shown.map((h, i) => `
         <div class="search-hit ${i === 0 ? "is-focused" : ""}" data-hit-idx="${i}" onclick="window.__searchHitActions[${i}]()">
           <span style="font-weight:700;font-size:13.2px;">${highlightMatch(h.title, term.trim())}</span>
@@ -4494,7 +4621,7 @@
     }
     const xgBtn = document.getElementById("btnSearchXgJump");
     if (xgBtn) xgBtn.onclick = () => {
-      document.getElementById("searchModal").hidden = true;
+      closeModal("searchModal");
       window.__xgPendingKw = term.trim();
       setView("xuangang");
     };
@@ -4815,9 +4942,30 @@
     card.style.setProperty("--mx", `${(e.clientX - r.left).toFixed(1)}px`);
     card.style.setProperty("--my", `${(e.clientY - r.top).toFixed(1)}px`);
   }, { passive: true });
+  function applyRouteDeepLink(params) {
+    if (state.view !== "lectures") return;
+    const modParam = params.get("mod");
+    const chParam = params.get("ch");
+    if (modParam && VALID_MOD_IDS.has(modParam)) state.modId = modParam;
+    if (chParam != null && /^\d{1,3}$/.test(String(chParam))) {
+      const chNum = Number(chParam);
+      if (Number.isFinite(chNum) && chNum >= 0 && chNum <= 200) state.chapterIdx = chNum;
+    }
+  }
+
   window.addEventListener("hashchange", () => {
-    const hv = window.location.hash.replace(/^#/, "");
-    if (VALID_VIEWS.has(hv) && hv !== state.view) setView(hv);
+    const { view: hv, params } = parseRouteHash();
+    if (!VALID_VIEWS.has(hv)) return;
+    if (hv === "lectures") {
+      // 先切到 lectures 视图，再应用 #lectures?mod=&ch= 深链参数（避免视图门控拦截）。
+      if (state.view !== "lectures") setView("lectures");
+      applyRouteDeepLink(params);
+      render();
+    } else if (hv !== state.view) {
+      setView(hv);
+    } else {
+      render();
+    }
   });
 
   const tintToggleBtn = document.getElementById("btnTintToggle");
@@ -4838,14 +4986,10 @@
   });
 
   document.getElementById("btnOpenSearch").addEventListener("click", () => {
-    window.__searchTrigger = document.activeElement;
-    document.getElementById("searchModal").hidden = false;
-    ensureShenlunDocsLoaded().catch(() => {});
-    runGlobalSearch("");
-    setTimeout(() => document.getElementById("globalSearchInput").focus(), 40);
+    openSearchModal();
   });
   document.getElementById("btnCloseSearch").addEventListener("click", () => {
-    document.getElementById("searchModal").hidden = true;
+    closeModal("searchModal");
     if (window.__searchTrigger && typeof window.__searchTrigger.focus === "function") try { window.__searchTrigger.focus(); } catch (_) {}
   });
   document.getElementById("globalSearchInput").addEventListener("input", (e) => runGlobalSearch(e.target.value));
@@ -4863,47 +5007,45 @@
   });
   const backTopBtn = document.getElementById("btnBackTop");
   if (backTopBtn) backTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
-  document.getElementById("btnCloseLightbox").addEventListener("click", () => { document.getElementById("svgLightbox").hidden = true; });
+  document.getElementById("btnCloseLightbox").addEventListener("click", () => closeModal("svgLightbox"));
   document.getElementById("btnLbPrev").addEventListener("click", () => stepLightbox(-1));
   document.getElementById("btnLbNext").addEventListener("click", () => stepLightbox(1));
   document.getElementById("btnLbZoomOut").addEventListener("click", () => zoomLightbox(-25));
   document.getElementById("btnLbZoomIn").addEventListener("click", () => zoomLightbox(25));
   document.getElementById("btnLbZoomReset").addEventListener("click", () => zoomLightbox(0));
-  document.getElementById("btnCloseRef").addEventListener("click", () => { document.getElementById("refModal").hidden = true; });
+  document.getElementById("btnCloseRef").addEventListener("click", () => closeModal("refModal"));
   document.getElementById("brandLink").addEventListener("click", (e) => { e.preventDefault(); setView("lectures"); });
 
   document.querySelectorAll(".modal-overlay").forEach((ov) => {
-    ov.addEventListener("click", (e) => { if (e.target === ov) ov.hidden = true; });
+    ov.addEventListener("click", (e) => { if (e.target === ov) closeModal(ov.id); });
   });
+
+  function openSearchModal() {
+    window.__searchTrigger = document.activeElement;
+    openModal("searchModal");
+    ensureShenlunDocsLoaded().catch(() => {});
+    ensureChangshiExtraLoaded().catch(() => {});
+    runGlobalSearch("");
+    setTimeout(() => document.getElementById("globalSearchInput").focus(), 40);
+  }
 
   document.addEventListener("keydown", (e) => {
     const inField = /INPUT|TEXTAREA|SELECT/.test((e.target && e.target.tagName) || "");
-    // Audit #18: Tab focus trap inside topmost visible modal overlay
-    if (e.key === "Tab") {
-      const openModal = Array.from(document.querySelectorAll(".modal-overlay:not([hidden])")).pop();
-      if (openModal) {
-        const focusables = Array.from(openModal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
-          .filter((el) => el.offsetParent !== null);
-        if (focusables.length) {
-          const first = focusables[0], last = focusables[focusables.length - 1];
-          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-        }
-      }
-    }
+    // Tab 焦点陷阱 / 背景 inert / ESC 栈顶关闭：由 KG_UI 全局监听统一接管（SA-05）。
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
       e.preventDefault();
-      window.__searchTrigger = document.activeElement;
-      document.getElementById("searchModal").hidden = false;
-      ensureShenlunDocsLoaded().catch(() => {});
-      runGlobalSearch("");
-      setTimeout(() => document.getElementById("globalSearchInput").focus(), 40);
-    } else if (e.key === "Escape") {
-      // Single-layer Escape: close ONLY topmost open overlay/drawer before ever touching focusMode!
+      openSearchModal();
+      return;
+    }
+    if (e.key === "Escape") {
+      if (KG_UI && typeof KG_UI.closeTop === "function") {
+        // KG_UI 已在捕获阶段处理 ESC；这里兜底不再重复关闭底层弹窗。
+        return;
+      }
       const openModals = Array.from(document.querySelectorAll(".modal-overlay:not([hidden])"));
       if (openModals.length) {
         const top = openModals[openModals.length - 1];
-        top.hidden = true;
+        closeModal(top.id);
         if (top.id === "searchModal" && window.__searchTrigger && typeof window.__searchTrigger.focus === "function") {
           try { window.__searchTrigger.focus(); } catch (_) {}
         }
@@ -4916,9 +5058,12 @@
         const fb = document.getElementById("btnFocusToggle");
         if (fb) fb.textContent = "专注";
       }
-    } else if (!inField && e.key === "[" && state.view === "lectures" && state.subject === "xingce") {
+      return;
+    }
+    const topId = topModalId();
+    if (e.key === "[" && !inField && state.view === "lectures" && state.subject === "xingce") {
       KG.toggleFocusMode();
-    } else if (!document.getElementById("svgLightbox").hidden) {
+    } else if (topId === "svgLightbox") {
       if (e.key === "ArrowLeft") { e.preventDefault(); stepLightbox(-1); }
       else if (e.key === "ArrowRight") { e.preventDefault(); stepLightbox(1); }
       else if (e.key === "+" || e.key === "=") { e.preventDefault(); zoomLightbox(25); }
@@ -4979,7 +5124,7 @@
     setTargetAcc(modId, val) {
       state.targetAcc[modId] = Number(val);
       state.targetPreset = "custom";
-      saveState();
+      saveState({ debounce: true });
       patchScoreProjection();
     },
     switchModule(modId) {
@@ -5047,6 +5192,8 @@
     cycleCardMastery(kpId, btnEl) {
       const next = (getCardMastery(kpId) + 1) % 3;
       state.kpMastery[kpId] = next;
+      if (!state.kpMasteryTs || typeof state.kpMasteryTs !== "object") state.kpMasteryTs = {};
+      state.kpMasteryTs[kpId] = Date.now();
       saveState();
       const mod = getMod(state.modId);
       const label = MASTERY_LABELS[next];
@@ -5324,17 +5471,22 @@
     setPitSearch(val) {
       state.pitTargetUid = "";
       state.pitSearch = val;
-      saveState();
-      if (state.view === "pitfalls" && document.getElementById("pitfallsShell")) patchPitfallsPartial();
+      saveState({ debounce: true });
+      if (pitSearchTimer) clearTimeout(pitSearchTimer);
+      pitSearchTimer = setTimeout(() => {
+        if (state.view === "pitfalls" && document.getElementById("pitfallsShell")) patchPitfallsPartial();
+      }, 180);
     },
     togglePit(uid, btnEl) {
       KG.cyclePitMastery(uid, btnEl);
     },
     cyclePitMastery(uid, btnEl) {
       if (!state.pitMastery || typeof state.pitMastery !== "object") state.pitMastery = {};
+      if (!state.pitMasteryTs || typeof state.pitMasteryTs !== "object") state.pitMasteryTs = {};
       const next = (getPitMastery(uid) + 1) % 3;
       state.pitMastery[uid] = next;
       state.clearedPits[uid] = next === 2;
+      state.pitMasteryTs[uid] = Date.now();
       saveState();
       const card = (btnEl && btnEl.closest("[data-pit-uid]")) || document.querySelector(`[data-pit-uid="${uid}"]`);
       if (card) {
@@ -5383,17 +5535,17 @@
         id: `cp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         modId, sev, name, trap: "", fix: fix || "考场慢半拍核验口径与单位。", createdAt: Date.now(),
       });
-      saveState();
+      const ok = saveState();
       render();
-      showToast("已记录专属避坑条目");
+      if (ok) showToast("已记录专属避坑条目");
     },
     deleteCustomPit(id) {
       state.customPits = (Array.isArray(state.customPits) ? state.customPits : []).filter((p) => p.id !== id);
       if (!state.deletedCustomPitIds || typeof state.deletedCustomPitIds !== "object") state.deletedCustomPitIds = {};
       state.deletedCustomPitIds[id] = Date.now();
-      saveState();
+      const ok = saveState();
       render();
-      showToast("已删除该条个人避坑");
+      if (ok) showToast("已删除该条个人避坑");
     },
     toggleTintMode() {
       state.tintMode = state.tintMode === "plain" ? "pastel" : "plain";
@@ -5436,9 +5588,9 @@
       state.plans = Array.isArray(state.plans) ? state.plans : [];
       state.plans.push(item);
       state.planBandFilter = "all";
-      saveState();
+      const ok = saveState();
       render();
-      showToast(`已添加到 ${startTime}「${title.slice(0, 14)}${title.length > 14 ? "…" : ""}」`);
+      if (ok) showToast(`已添加到 ${startTime}「${title.slice(0, 14)}${title.length > 14 ? "…" : ""}」`);
     },
     startEditPlan(id) {
       editingPlanId = id;
@@ -5463,25 +5615,27 @@
       p.updatedAt = Date.now();
       if (focusTimer.planId === id) { stopFocusTimer(); renderFocusCapsule(); }
       editingPlanId = null;
-      saveState();
+      const ok = saveState();
       render();
-      showToast("计划时间与内容已更新");
+      if (ok) showToast("计划时间与内容已更新");
     },
     togglePlanDone(id, btnEl) {
       const todayKey = toDateKey(new Date());
       if (!state.planLogs || typeof state.planLogs !== "object") state.planLogs = {};
+      if (!state.planDoneMeta || typeof state.planDoneMeta !== "object") state.planDoneMeta = {};
       const cur = Array.isArray(state.planLogs[todayKey]) ? [...state.planLogs[todayKey]] : [];
       const idx = cur.indexOf(id);
       const willDone = idx === -1;
       if (willDone) cur.push(id);
       else cur.splice(idx, 1);
       state.planLogs[todayKey] = cur;
-      saveState();
+      state.planDoneMeta[`${todayKey}::${id}`] = { done: willDone, ts: Date.now() };
+      const ok = saveState();
       const planObj = (state.plans || []).find((p) => p.id === id);
       const cat = getPlanCat(planObj && planObj.cat);
       if (willDone) spawnConfetti(btnEl, cat.color);
       render();
-      if (willDone) {
+      if (willDone && ok) {
         const popCard = document.querySelector(`.plan-task-card[data-plan-id="${id}"]`);
         if (popCard) {
           popCard.classList.add("is-pop");
@@ -5502,9 +5656,9 @@
       state.plans.splice(idx, 1);
       if (editingPlanId === id) editingPlanId = null;
       if (focusTimer.planId === id) { stopFocusTimer(); renderFocusCapsule(); }
-      saveState();
+      const ok = saveState();
       render();
-      showToast("已删除该条计划", {
+      if (ok) showToast("已删除该条计划", {
         undoLabel: "撤销",
         onUndo: () => KG.undoDeletePlan(),
         durationMs: 5200,
@@ -5514,7 +5668,9 @@
       if (!lastDeletedPlan) return;
       const { item, index } = lastDeletedPlan;
       lastDeletedPlan = null;
-      if (state.deletedPlanIds && item && item.id) delete state.deletedPlanIds[item.id];
+      if (!item) return;
+      if (state.deletedPlanIds && item.id) delete state.deletedPlanIds[item.id];
+      item.updatedAt = Date.now();
       const pos = Math.max(0, Math.min(index, (state.plans || []).length));
       state.plans.splice(pos, 0, item);
       saveState();
@@ -5524,9 +5680,9 @@
       const p = (state.plans || []).find((x) => x.id === id);
       if (!p) return;
       p.taskDate = toDateKey(new Date());
-      saveState();
+      const ok = saveState();
       render();
-      showToast("已顺延至今日日程");
+      if (ok) showToast("已顺延至今日日程");
     },
     startFocusTimer(planId) {
       const p = (state.plans || []).find((x) => x.id === planId);
@@ -5620,13 +5776,13 @@
       if (!state.planResetTs || typeof state.planResetTs !== "object") state.planResetTs = {};
       state.planLogs[todayKey] = [];
       state.planResetTs[todayKey] = Date.now();
-      saveState();
+      const ok = saveState();
       render();
-      showToast("已重置今日打卡状态");
+      if (ok) showToast("已重置今日打卡状态");
     },
     updatePace(k, val) {
       state.pace[k] = Number(val);
-      saveState();
+      saveState({ debounce: true });
       if (state.view === "situation" && document.getElementById("situationShell")) { patchPaceDisplay(k); return; }
       render();
     },
@@ -5660,7 +5816,7 @@
     setSlTargetPct(key, val) {
       state.slSitPreset = "custom";
       state.slSitPcts = { ...(state.slSitPcts || {}), [key]: Number(val) };
-      saveState();
+      saveState({ debounce: true });
       patchShenlunProjection();
     },
     applySlRoute(rk) {
@@ -5672,7 +5828,7 @@
     },
     updateSlPace(key, val) {
       state.slPace = { ...(state.slPace || defaultState.slPace), [key]: Number(val) };
-      saveState();
+      saveState({ debounce: true });
       const valEl = document.getElementById(`slPaceVal-${key}`);
       if (valEl) valEl.textContent = `${val} 分`;
       const { sum, ok, advice } = getSlPaceSummary();
@@ -5723,13 +5879,22 @@
     setSlPitCat(c) { state.slPitCat = c; saveState(); if (document.getElementById("slPitfallsShell")) { patchSlPitfallsPartial(); return; } render(); },
     setSlPitSev(s) { state.slPitSev = s; saveState(); if (document.getElementById("slPitfallsShell")) { patchSlPitfallsPartial(); return; } render(); },
     setSlPitFilter(f) { state.slPitFilter = f; saveState(); if (document.getElementById("slPitfallsShell")) { patchSlPitfallsPartial(); return; } render(); },
-    setSlPitSearch(v) { state.slPitSearch = v; saveState(); if (document.getElementById("slPitfallsShell")) { patchSlPitfallsPartial(); return; } render(); },
+    setSlPitSearch(v) {
+      state.slPitSearch = v;
+      saveState({ debounce: true });
+      if (slPitSearchTimer) clearTimeout(slPitSearchTimer);
+      slPitSearchTimer = setTimeout(() => {
+        if (document.getElementById("slPitfallsShell")) patchSlPitfallsPartial();
+      }, 180);
+    },
     toggleSlPitCompact() { state.slPitCompact = !state.slPitCompact; saveState(); if (document.getElementById("slPitfallsShell")) { patchSlPitfallsPartial(); return; } render(); },
     cycleSlPitMastery(uid, btnEl) {
       if (!state.pitMastery || typeof state.pitMastery !== "object") state.pitMastery = {};
+      if (!state.pitMasteryTs || typeof state.pitMasteryTs !== "object") state.pitMasteryTs = {};
       const next = (getPitMastery(uid) + 1) % 3;
       state.pitMastery[uid] = next;
       state.clearedPits[uid] = next === 2;
+      state.pitMasteryTs[uid] = Date.now();
       saveState();
       const card = (btnEl && btnEl.closest("[data-sl-pit-uid]")) || document.querySelector(`[data-sl-pit-uid="${uid}"]`);
       if (card) {
@@ -5757,9 +5922,9 @@
         id: `slcp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         modId: "shenlun", cat, sev, name, trap: "", fix: fix || "考场逐项核查范围、格式与字数。", createdAt: Date.now(),
       });
-      saveState();
+      const ok = saveState();
       render();
-      showToast("已记录专属申论避坑条目");
+      if (ok) showToast("已记录专属申论避坑条目");
     },
     setSlBpCat(c) {
       state.slBpCat = c;
@@ -5843,20 +6008,20 @@
         delete state.chapRead[key];
         state.deletedChapRead[key] = Date.now();
       }
-      saveState();
+      const ok = saveState();
       const btn = document.getElementById("btnChapReadToggle");
       if (btn) {
         btn.classList.toggle("is-sz-active", nextDone);
         btn.textContent = nextDone ? "✓ 已读" : "○ 标记已读";
       }
-      showToast(nextDone ? "已标记本章已读，计入考情进度" : "已取消本章已读标记");
+      if (ok) showToast(nextDone ? "已标记本章已读，计入考情进度" : "已取消本章已读标记");
     },
     toast(msg) {
       showToast(msg);
     },
     setSlNormSearch(val) {
       state.slNormSearch = val;
-      saveState();
+      saveState({ debounce: true });
       const wrap = document.getElementById("normDictTableWrap");
       if (wrap) { wrap.innerHTML = buildNormDictHtml(); return; }
       render();
@@ -5873,7 +6038,8 @@
       render();
     },
     exportBackup() {
-      const blob = new Blob([JSON.stringify({ version: 4, exportedAt: new Date().toISOString(), state }, null, 2)], { type: "application/json" });
+      const payload = { version: 5, exportedAt: new Date().toISOString(), versionTag: V_TAG, state };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `anhui-kaogong-handbook-backup.json`;
@@ -5883,38 +6049,113 @@
     importBackup(inputEl) {
       const file = inputEl && inputEl.files && inputEl.files[0];
       if (!file) return;
+      if (file.size > 8 * 1024 * 1024) {
+        showToast("备份文件超过 8MB，为避免误载入损坏数据已拦截", { type: "error" });
+        inputEl.value = "";
+        return;
+      }
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          const parsed = JSON.parse(String(reader.result || "{}"));
-          if (!parsed || !parsed.state || typeof parsed.state !== "object") {
-            showToast("备份文件格式无效，请检查 JSON");
-            return;
-          }
-          const bVer = Number(parsed.version || 0);
-          if (bVer && bVer > 5) {
-            showToast("备份版本过新，暂不支持直接导入");
-            return;
-          }
-          // Pre-import auto backup + cancel stale timer!
-          try { localStorage.setItem("kaogong_pre_import_bak", JSON.stringify(state)); } catch (_) {}
-          stopFocusTimer(); renderFocusCapsule();
-          state = { ...defaultState, ...parsed.state };
-          saveState();
-          render();
-          showToast(`已恢复备份（收藏 ${Object.keys(state.bookmarks || {}).length} 条 · 已读 ${Object.keys(state.chapRead || {}).length} 章）`);
+          const rawText = String(reader.result || "{}");
+          const parsed = JSON.parse(rawText);
+          const incomingRaw = parsed && typeof parsed === "object" && parsed.state && typeof parsed.state === "object"
+            ? parsed.state : (parsed && typeof parsed === "object" ? parsed : null);
+          if (!incomingRaw) { showToast("备份文件格式无效，请检查 JSON"); return; }
+          const sanitized = sanitizeStateSafe(incomingRaw);
+          const incomingMeta = countStateItems(sanitized);
+          const localMeta = countStateItems(state);
+          if (incomingMeta.total === 0) { showToast("备份文件内没有可恢复的学习数据，已取消"); return; }
+          pendingImportBackup = { incoming: sanitized, incomingMeta, localMeta };
+          renderImportPreview();
         } catch (e) {
-          showToast("备份文件读取失败，请检查 JSON 格式");
+          showToast("备份文件读取失败，请检查 JSON 格式", { type: "error" });
         }
       };
+      reader.onerror = () => showToast("备份文件读取失败", { type: "error" });
       reader.readAsText(file);
       inputEl.value = "";
+    },
+    confirmImportBackup() {
+      if (!pendingImportBackup) return;
+      try { localStorage.setItem(PRE_IMPORT_KEY, JSON.stringify(state)); } catch (_) {}
+      saveBackupSlot(state, "导入前自动备份");
+      const ok = restoreBackupState(pendingImportBackup.incoming);
+      const meta = pendingImportBackup.incomingMeta;
+      pendingImportBackup = null;
+      renderAuthModal();
+      if (ok) showToast(`已整体替换备份（计划 ${meta.plans} · 收藏 ${meta.bookmarks} · 避坑掌握 ${meta.pitMastery}）`, {
+        undoLabel: "撤销",
+        onUndo: () => KG.restorePreImportBackup(),
+        durationMs: 8000,
+      });
+    },
+    cancelImportBackup() {
+      pendingImportBackup = null;
+      renderAuthModal();
+    },
+    restorePreImportBackup() {
+      try {
+        const prev = JSON.parse(localStorage.getItem(PRE_IMPORT_KEY) || "null");
+        if (prev && typeof prev === "object") { const ok = restoreBackupState(prev); if (ok) showToast("已撤销本次导入，恢复到导入前进度"); }
+      } catch (_) { showToast("未找到可恢复的导入前快照", { type: "error" }); }
+    },
+    restoreAutoBackup(ts) {
+      const all = listBackups();
+      const slot = all[String(ts)];
+      if (slot && slot.state) {
+        const ok = restoreBackupState(slot.state);
+        if (ok) showToast(`已恢复快照 ${escHtml(slot.label || "")}`);
+      } else showToast("该快照已不存在", { type: "error" });
+    },
+    restoreCorruptBackup() {
+      const corruptKey = `kaogong_corrupt_backup_${getActiveLsKey().replace(/^kaogong_handbook_/, "")}_v1`;
+      try {
+        const prev = JSON.parse(localStorage.getItem(corruptKey) || "null");
+        if (prev && prev.raw) {
+          const raw = JSON.parse(prev.raw);
+          const ok = restoreBackupState(raw);
+          if (ok) showToast("已从损坏备份的原始内容恢复（如仍异常请用 JSON 备份）");
+        } else showToast("暂无可恢复的损坏备份", { type: "error" });
+      } catch (_) { showToast("损坏备份内容已不可解析", { type: "error" }); }
+    },
+    createSnapshot() {
+      saveBackupSlot(state, "手动快照");
+      showToast("已创建本地快照");
+      renderAuthModal();
     },
     scrollToSec(id, ev) {
       ev.preventDefault();
       const target = document.getElementById(id);
       if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
     },
+    // ===== 契约 2.7 公开方法（供 xuangang.js / 页面内联钩子调用） =====
+    getXgState() {
+      return {
+        profile: state.xgProfile ? cloneDeep(state.xgProfile) : null,
+        favs: Array.isArray(state.xgFavs) ? [...state.xgFavs] : [],
+        favTs: { ...(state.xgFavTs || {}) },
+        updatedAt: Number(state.xgUpdatedAt || 0),
+      };
+    },
+    saveXgState(patch) {
+      if (!patch || typeof patch !== "object") return;
+      if (patch.profile != null) state.xgProfile = patch.profile;
+      if (Array.isArray(patch.favs)) state.xgFavs = [...patch.favs];
+      if (patch.favTs && typeof patch.favTs === "object") state.xgFavTs = { ...patch.favTs };
+      if (patch.updatedAt != null) state.xgUpdatedAt = Number(patch.updatedAt);
+      saveState();
+      if (state.view === "xuangang") render();
+    },
+    toast(msg, opts) { showToast(msg, opts || {}); },
+    modal: {
+      open(id) { openModal(id); },
+      close(id) { closeModal(id); },
+    },
+    getActiveUserId() {
+      return auth.user ? (auth.user.id || auth.user.username || "") : "";
+    },
+    getState() { return state; },
   };
 
   /* ====== V10.0 · Username + 4-Digit Password Auth & Smart Cloud Sync ====== */
@@ -5945,6 +6186,29 @@
     const kv = { ...(auth.lastKv || {}) };
     kv[LS_KEY] = JSON.stringify(state);
     return { kv };
+  }
+
+  // ===== 本地备份管理（GROW-03 / BUG-10）：轮换保留最近 5 份自动快照 =====
+  const BACKUP_LIST_KEY = "kaogong_backups_v1";
+  const PRE_IMPORT_KEY = "kaogong_pre_import_bak";
+  function listBackups() {
+    try { return JSON.parse(localStorage.getItem(BACKUP_LIST_KEY) || "{}"); } catch (_) { return {}; }
+  }
+  function saveBackupSlot(stateObj, label) {
+    const all = listBackups();
+    const ts = Date.now();
+    all[`${ts}`] = { exportedAt: new Date().toISOString(), label: label || "手动快照", counts: countStateItems(stateObj), state: stateObj };
+    const keys = Object.keys(all).sort();
+    while (keys.length > 5) { delete all[keys.shift()]; }
+    try { localStorage.setItem(BACKUP_LIST_KEY, JSON.stringify(all)); } catch (_) {}
+    return ts;
+  }
+  function restoreBackupState(stateObj) {
+    stopFocusTimer(); renderFocusCapsule();
+    state = sanitizeStateSafe(stateObj);
+    const ok = persistLocal();
+    render();
+    return ok;
   }
 
   function smartMergeCloudState(remoteRaw) {
@@ -5978,6 +6242,21 @@
 
   async function pushCloudState(showMsg) {
     if (!auth.user) return;
+    // GROW-02：本地为空而云端有数据时，禁止空状态覆盖云端。
+    const localMeta = countStateItems(state);
+    if (localMeta.total === 0) {
+      const remoteRaw = auth.lastKv && auth.lastKv[LS_KEY];
+      if (remoteRaw) {
+        try {
+          const remote = JSON.parse(remoteRaw);
+          if (remote && countStateItems(remote).total > 0) {
+            setSyncDot("err");
+            showToast("本地进度为空，已避免覆盖云端记录", { type: "error" });
+            return;
+          }
+        } catch (_) {}
+      }
+    }
     setSyncDot("syncing");
     try {
       const { status, data } = await apiFetch("/api/sync/push", {
@@ -5995,7 +6274,7 @@
       auth.revision = Number(data.revision || 0);
       setSyncDot("ok");
       if (showMsg) showToast("已同步至云端");
-      if (!document.getElementById("authModal").hidden) renderAuthModal();
+      if (topModalId() === "authModal") renderAuthModal();
     } catch (e) {
       setSyncDot("err");
       if (showMsg) showToast("同步失败，稍后重试");
@@ -6018,7 +6297,7 @@
       }
       setSyncDot("ok");
       if (!quiet) showToast("已从云端合并最新进度");
-      if (!document.getElementById("authModal").hidden) renderAuthModal();
+      if (topModalId() === "authModal") renderAuthModal();
     } catch (e) {
       setSyncDot("err");
       if (!quiet) showToast("云端拉取失败，当前保留本地记录");
@@ -6031,10 +6310,95 @@
     return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   }
 
+  function renderMergePreview() {
+    const body = document.getElementById("authModalBody");
+    if (!body || !pendingMerge) return;
+    const { localMeta, remoteMeta } = pendingMerge;
+    const rows = [
+      ["学习计划", "plans"], ["收藏条目", "bookmarks"], ["避坑掌握", "pitMastery"],
+      ["知识点掌握", "kp"], ["自定义避坑", "customPits"], ["打卡天数", "planLogs"],
+    ];
+    body.innerHTML = `
+      <div style="margin-bottom:10px;">
+        <h3 style="margin:0 0 6px;font-size:16px;">检测到两端均有学习数据，请选择合并策略</h3>
+        <p class="auth-hint" style="margin:0;">合并前本地进度已留存快照，可随时取消并恢复。</p>
+      </div>
+      <table class="glass-table" style="margin-bottom:12px;">
+        <thead><tr><th>数据项</th><th>本地</th><th>云端</th></tr></thead>
+        <tbody>
+          ${rows.map(([label, key]) => `
+            <tr><td>${label}</td><td>${localMeta[key]}</td><td><strong>${remoteMeta[key]}</strong></td></tr>
+          `).join("")}
+        </tbody>
+      </table>
+      <div class="auth-actions-row" style="flex-direction:column;gap:8px;">
+        <button type="button" class="btn btn-primary" onclick="KG_AUTH.chooseMerge('smart')">智能合并（时间戳 + 墓碑，推荐）</button>
+        <button type="button" class="btn" onclick="KG_AUTH.chooseMerge('cloud')">保留云端数据，覆盖本地</button>
+        <button type="button" class="btn" onclick="KG_AUTH.chooseMerge('local')">保留本地数据，覆盖云端</button>
+        <button type="button" class="btn" onclick="KG_AUTH.cancelPendingLogin()">取消登录并恢复原进度</button>
+      </div>`;
+  }
+
+  function renderImportPreview() {
+    const body = document.getElementById("authModalBody");
+    if (!body || ! pendingImportBackup) return;
+    const { incomingMeta, localMeta } = pendingImportBackup;
+    const rows = [
+      ["学习计划", "plans", "条"],
+      ["收藏条目", "bookmarks", "条"],
+      ["避坑掌握", "pitMastery", "条"],
+      ["知识点掌握", "kp", "条"],
+      ["自定义避坑", "customPits", "条"],
+      ["打卡天数", "planLogs", "天"],
+    ];
+    body.innerHTML = `
+      <div style="margin-bottom:10px;">
+        <h3 style="margin:0 0 6px;font-size:16px;">导入备份预览</h3>
+        <p class="auth-hint" style="margin:0;">确认后将<strong>整体替换</strong>当前本地进度；导入前会自动留存一份可撤销快照。</p>
+      </div>
+      <table class="glass-table" style="margin-bottom:12px;">
+        <thead><tr><th>数据项</th><th>当前本地</th><th>备份文件</th></tr></thead>
+        <tbody>
+          ${rows.map(([label, key, unit]) => `
+            <tr><td>${label}</td><td>${localMeta[key]} ${unit}</td><td><strong>${incomingMeta[key]} ${unit}</strong></td></tr>
+          `).join("")}
+        </tbody>
+      </table>
+      <div class="auth-actions-row">
+        <button type="button" class="btn btn-primary" onclick="KG.confirmImportBackup()">确认整体替换</button>
+        <button type="button" class="btn" onclick="KG.cancelImportBackup()">取消</button>
+      </div>`;
+  }
+
+  function renderBackupBoxHtml() {
+    const all = listBackups();
+    const keys = Object.keys(all).sort().reverse();
+    const slots = keys.slice(0, 5).map((ts) => {
+      const slot = all[ts];
+      return `<button type="button" class="btn btn-sm" onclick="KG.restoreAutoBackup('${jsSafeId(ts)}')">恢复 ${escHtml(slot.label || "快照")}（${slot.counts.total} 项）</button>`;
+    }).join("");
+    return `
+      <div class="auth-backup-box">
+        <div style="font-size:12.2px;font-weight:700;color:var(--text-secondary);">本地 JSON 备份与快照</div>
+        <div class="auth-backup-row">
+          <button type="button" class="btn btn-sm" onclick="KG.exportBackup()">导出备份 JSON</button>
+          <label class="btn btn-sm" style="cursor:pointer;">导入备份 JSON<input type="file" accept=".json,application/json" style="display:none;" onchange="KG.importBackup(this)" /></label>
+          <button type="button" class="btn btn-sm" onclick="KG.createSnapshot()">创建快照</button>
+        </div>
+        <div class="auth-backup-row" style="margin-top:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" onclick="KG.restorePreImportBackup()">撤销最近导入</button>
+          <button type="button" class="btn btn-sm" onclick="KG.restoreCorruptBackup()">恢复损坏备份</button>
+        </div>
+        ${slots ? `<div class="auth-backup-row" style="margin-top:8px;flex-wrap:wrap;">${slots}</div>` : ""}
+      </div>`;
+  }
+
   function renderAuthModal() {
     const titleEl = document.getElementById("authModalTitle");
     const body = document.getElementById("authModalBody");
     if (!body) return;
+    if (pendingImportBackup) { renderImportPreview(); return; }
+    if (pendingMerge) { renderMergePreview(); return; }
     if (auth.user) {
       if (titleEl) titleEl.textContent = "我的账号与云同步";
       const ch = String(auth.user.username || "U").slice(0, 1).toUpperCase();
@@ -6061,13 +6425,7 @@
             <button type="submit" class="btn btn-primary">确认修改密码</button>
           </form>` : ""}
         <p class="auth-hint" style="margin-top:12px;">计划、打卡记录、避坑已掌握进度、讲义阅读进度与考情目标均会自动云同步（多端按时间戳与墓碑合并，互不覆盖）。</p>
-        <div class="auth-backup-box">
-          <div style="font-size:12.2px;font-weight:700;color:var(--text-secondary);">本地 JSON 备份</div>
-          <div class="auth-backup-row">
-            <button type="button" class="btn btn-sm" onclick="KG.exportBackup()">导出备份 JSON</button>
-            <label class="btn btn-sm" style="cursor:pointer;">导入备份 JSON<input type="file" accept=".json,application/json" style="display:none;" onchange="KG.importBackup(this)" /></label>
-          </div>
-        </div>`;
+        ${renderBackupBoxHtml()}`;
       return;
     }
 
@@ -6088,23 +6446,17 @@
         <button type="submit" class="btn btn-primary" style="height:40px;margin-top:2px;" ${auth.busy ? "disabled" : ""}>${auth.busy ? "处理中…" : (auth.mode === "register" ? "注册并开启云同步" : "登录并同步进度")}</button>
         <p class="auth-hint">登录后保持 30 天免密状态；未登录也可使用下方本地 JSON 备份。</p>
       </form>
-      <div class="auth-backup-box">
-        <div style="font-size:12.2px;font-weight:700;color:var(--text-secondary);">游客本地数据备份（无需登录）</div>
-        <div class="auth-backup-row">
-          <button type="button" class="btn btn-sm" onclick="KG.exportBackup()">导出备份 JSON</button>
-          <label class="btn btn-sm" style="cursor:pointer;">导入备份 JSON<input type="file" accept=".json,application/json" style="display:none;" onchange="KG.importBackup(this)" /></label>
-        </div>
-      </div>`;
+      ${renderBackupBoxHtml()}`;
   }
 
   window.KG_AUTH = {
     open() {
       auth.error = "";
       renderAuthModal();
-      document.getElementById("authModal").hidden = false;
+      openModal("authModal");
       setTimeout(() => { const el = document.getElementById("authUsername"); if (el) el.focus(); }, 40);
     },
-    close() { document.getElementById("authModal").hidden = true; },
+    close() { closeModal("authModal"); },
     setMode(m) { auth.mode = m === "register" ? "register" : "login"; auth.error = ""; renderAuthModal(); },
     togglePwForm() { auth.showPwForm = !auth.showPwForm; auth.error = ""; renderAuthModal(); },
     async submit(ev) {
@@ -6124,8 +6476,13 @@
         auth.updatedAt = Number(data.updatedAt || 0);
         auth.revision = Number(data.revision || 0);
         auth.busy = false;
-        // Audit #04: isolate local storage per account so switching users never mixes data!
-        const uid = String((data.user && (data.user.id || data.user.username)) || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+
+        // 登录前快照（撤销用）
+        const localSnapshot = cloneDeep(state);
+        try { localStorage.setItem("kaogong_pre_login_bak_v1", JSON.stringify(localSnapshot)); } catch (_) {}
+
+        // 账号隔离：uid 走 SA-04 makeUserUid 规则，禁止用户名注入槽位名。
+        const uid = makeUserUidSafe(data.user);
         if (uid) {
           try {
             const legacyGuest = localStorage.getItem(LS_KEY);
@@ -6133,31 +6490,88 @@
               localStorage.setItem("kaogong_handbook_legacy_bak", legacyGuest);
             }
             localStorage.setItem(ACTIVE_USER_KEY, uid);
+            localStorage.setItem("kaogong_session_hint", "1");
           } catch (_) {}
         }
-        state = loadState();
+        const scopedState = loadState();
+
+        let remoteState = null;
         if (data.state && data.state.kv) {
           auth.lastKv = { ...data.state.kv };
-          smartMergeCloudState(data.state.kv[LS_KEY]);
+          try { remoteState = JSON.parse(data.state.kv[LS_KEY]); } catch (_) { remoteState = null; }
         }
+        // 本机候选：登录前内存快照（含游客）与新账号本地 scoped 数据字段级合并。
+        // 是否需要三选一预览，只依据登录前快照（游客侧）是否带学习产物；返回已登录账号时，
+        // 其自身 scoped 持久化不算游客冲突，不能据此误判弹出预览。
+        const localCandidate = mergeStatesSafe(localSnapshot, scopedState, { now: Date.now() });
+        const localMeta = countStateItems(localCandidate);
+        const snapshotMeta = countStateItems(localSnapshot);
+        const remoteMeta = remoteState ? countStateItems(remoteState) : { total: 0 };
+
+        if (remoteMeta.total > 0 && snapshotMeta.total > 0 && hasLocalArtifact(localSnapshot)) {
+          // 本机游客侧与云端都含学习产物：进入三选一合并预览，不在此自动覆盖。
+          pendingMerge = { remote: sanitizeStateSafe(remoteState), localCandidate, localSnapshot, localMeta, remoteMeta, choice: "smart" };
+          renderMergePreview();
+          return;
+        }
+        if (remoteMeta.total > 0) {
+          // 新设备空本机（或仅有避坑勾选）：云端并入本机，避免空本机洗白云端。
+          state = mergeStatesSafe(sanitizeStateSafe(remoteState), localCandidate, { now: Date.now() });
+        } else {
+          state = localCandidate;
+        }
+        persistLocal();
         render();
         await pushCloudState(false);
         setSyncDot("ok");
+        // 保留 #authModal 内的账号概览与「退出」按钮可达，由 logout 负责关闭弹窗。
         renderAuthModal();
         showToast(`欢迎 ${auth.user.username}，已切换至独立云同步空间`);
       } catch (e) {
         auth.busy = false; auth.error = "网络异常，请稍后重试"; renderAuthModal();
       }
     },
+    chooseMerge(choice) {
+      if (!pendingMerge) return;
+      const { remote, localCandidate, localSnapshot } = pendingMerge;
+      if (choice === "cloud") {
+        state = sanitizeStateSafe(remote);
+      } else if (choice === "local") {
+        state = sanitizeStateSafe(localCandidate || localSnapshot);
+      } else {
+        // 智能合并：以云端为基、本机候选并入，字段级时间戳 + 墓碑取并集。
+        state = mergeStatesSafe(sanitizeStateSafe(remote), sanitizeStateSafe(localCandidate || localSnapshot), { now: Date.now() });
+      }
+      pendingMerge = null;
+      persistLocal();
+      render();
+      pushCloudState(false);
+      setSyncDot("ok");
+      // 选完合并后切回已登录账号概览（保留「退出」按钮在 #authModal 内可达），由 logout 负责关闭弹窗。
+      renderAuthModal();
+      showToast("合并完成，已按所选策略保留进度");
+    },
+    cancelPendingLogin() {
+      if (pendingMerge && pendingMerge.localSnapshot) state = sanitizeStateSafe(pendingMerge.localSnapshot);
+      pendingMerge = null;
+      // 撤销账号切换：回到游客/上一账号槽位；游客原 LS_KEY 保留不删。
+      try { localStorage.removeItem(ACTIVE_USER_KEY); } catch (_) {}
+      state = loadState();
+      auth.user = null; auth.lastKv = {};
+      render();
+      closeModal("authModal");
+      showToast("已取消登录合并，保留原本地进度");
+    },
     async logout() {
       try { await apiFetch("/api/auth/logout", { method: "POST" }); } catch (e) {}
-      auth.user = null; auth.showPwForm = false; auth.lastKv = {};
-      try { localStorage.removeItem(ACTIVE_USER_KEY); } catch (_) {}
+      auth.user = null; auth.lastKv = {}; pendingMerge = null;
+      if (auth.timer) { clearTimeout(auth.timer); auth.timer = null; }
+      try { localStorage.removeItem(ACTIVE_USER_KEY); localStorage.removeItem("kaogong_session_hint"); } catch (_) {}
       stopFocusTimer(); renderFocusCapsule();
       state = loadState();
       setSyncDot("idle");
+      closeModal("authModal");
       render();
-      renderAuthModal();
       showToast("已退出登录（已切回独立游客空间，账号数据已隔离保存）");
     },
     async syncNow() {
@@ -6186,15 +6600,23 @@
 
   async function initCloudAuthSession() {
     if (!/^https?:/.test(window.location.protocol)) return;
+    // BUG-07：仅在本地留有登录线索时才询问 /me，避免游客首启产生 401 留痕与误判离线。
+    let hint = "";
+    try { hint = localStorage.getItem("kaogong_session_hint") || ""; } catch (_) {}
+    if (!hint) { setSyncDot("idle"); return; }
     try {
       const { status, data } = await apiFetch("/api/auth/me");
       if (status === 200 && data && data.authenticated && data.user) {
         auth.user = data.user;
         auth.updatedAt = Number(data.updatedAt || 0);
         auth.revision = Number(data.revision || 0);
+        const uid = makeUserUidSafe(data.user);
+        if (uid) { try { localStorage.setItem(ACTIVE_USER_KEY, uid); } catch (_) {} }
+        state = loadState();
         setSyncDot("ok");
         await pullCloudState(true);
       } else {
+        try { localStorage.removeItem("kaogong_session_hint"); } catch (_) {}
         setSyncDot("idle");
       }
     } catch (e) {
@@ -6203,6 +6625,7 @@
   }
 
   document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") persistNow();
     if (document.visibilityState === "visible" && auth.user) pullCloudState(true);
     if (document.visibilityState === "visible" && focusTimer.planId && focusTimer.running) {
       const rem = Math.max(0, Math.round((focusTimer.endAt - Date.now()) / 1000));
@@ -6243,16 +6666,25 @@
   initCloudAuthSession();
 
   // Audit #01/#05/#06: Cross-tab storage sync + canonical per-chapter scroll tracking under READ_KEY!
+  let storageMergeTimer = null;
   window.addEventListener("storage", (e) => {
-    if (e.key === getActiveLsKey() && e.newValue) {
-      try {
-        const incoming = JSON.parse(e.newValue);
-        if (incoming && typeof incoming === "object") {
-          state = mergeIntoDisk(incoming, state);
-          if (state.view === "plan" || state.view === "pitfalls") render();
-        }
-      } catch (_) {}
-    }
+    if (e.key !== getActiveLsKey() || !e.newValue) return;
+    try {
+      const incoming = JSON.parse(e.newValue);
+      if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) return;
+      if (storageMergeTimer) clearTimeout(storageMergeTimer);
+      // BUG-01：150ms 节流，避免事件风暴；监听内不回写 localStorage、不调 saveState。
+      storageMergeTimer = setTimeout(() => {
+        storageMergeTimer = null;
+        const prevScrollY = window.scrollY;
+        state = mergeStatesSafe(state, incoming, { now: Date.now() });
+        const ae = document.activeElement;
+        const inField = ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName);
+        if (inField) return; // 输入中不打断，等待下次操作自然渲染
+        render();
+        window.scrollTo(0, prevScrollY);
+      }, 150);
+    } catch (_) {}
   });
 
   function currentReadKey() {
@@ -6288,12 +6720,12 @@
     }
   }, { passive: true });
 
-  // Idle prefetch lazy topic bundles + register versioned offline PWA Service Worker
-  const idleWarm = () => {
-    ensureShizhengLoaded().catch(() => {});
-    ensureChangshiExtraLoaded().catch(() => {});
-    ensureShenlunDocsLoaded().catch(() => {});
-  };
+  // 页面卸载前冲刷防抖中的本地写盘，避免最后一次变更丢失。
+  window.addEventListener("beforeunload", () => persistNow());
+
+  // PERF-13：时政 / 公基 / 申论三大懒加载数据包仅在进入对应 lens、标签或全局搜索时按需加载，
+  // 不在首屏空闲态无条件预热，避免首屏带宽与内存被未访问数据挤占。
+  const idleWarm = () => { /* 按需加载，见 ensureShizhengLoaded / ensureChangshiExtraLoaded / ensureShenlunDocsLoaded */ };
   if (typeof requestIdleCallback === "function") requestIdleCallback(idleWarm, { timeout: 2200 });
   else setTimeout(idleWarm, 1200);
 
@@ -6306,5 +6738,15 @@
       showToast("内容已更新到最新版", { undoLabel: "刷新", onUndo: () => location.reload(), durationMs: 12000 });
     });
     navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+
+  // 自测钩子：仅在本地回环环境暴露，避免向生产页面泄露内部状态句柄。
+  if (/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) {
+    window.__KG_TEST__ = {
+      version: V_TAG,
+      getState: () => state,
+      seedState: (s) => { state = sanitizeStateSafe({ ...cloneDeep(defaultState), ...s }); persistLocal(); render(); },
+      reset: () => { state = sanitizeStateSafe(defaultState); persistLocal(); render(); },
+    };
   }
 })();

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第一章 图形推理：特征图条件反射、立体空间与黑白块八维排查 - 判断推理｜安徽公考备考</title>
+  <meta name="description" content="判断推理·第一章 图形推理：特征图条件反射、立体空间与黑白块八维排查：图形推理绝不能靠“盯着图发呆等灵感”。高分考生的底层思维是： “先看元素组成定大类 → 再扫特征图触发细化考点 → 45 秒无果铁血止损” 。" />
+  <link rel="canonical" href="https://anhui.kaogong.art/seo-pages/chapter-panduan-01.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:title" content="第一章 图形推理：特征图条件反射、立体空间与黑白块八维排查 - 判断推理｜安徽公考备考" />
+  <meta property="og:description" content="判断推理·第一章 图形推理：特征图条件反射、立体空间与黑白块八维排查：图形推理绝不能靠“盯着图发呆等灵感”。高分考生的底层思维是： “先看元素组成定大类 → 再扫特征图触发细化考点 → 45 秒无果铁血止损” 。" />
+  <meta property="og:url" content="https://anhui.kaogong.art/seo-pages/chapter-panduan-01.html" />
+  <style>
+    body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-width:860px;margin:0 auto;padding:24px 18px;color:#18181B;line-height:1.75}
+    nav.breadcrumb{font-size:13px;color:#6b7280;margin-bottom:16px}
+    nav.breadcrumb a{color:#2563EB;text-decoration:none}
+    h1{font-size:24px;line-height:1.4;margin:8px 0 16px}
+    h2{font-size:18px;margin:24px 0 10px}
+    table{border-collapse:collapse;width:100%;font-size:14px}
+    th,td{border:1px solid #e5e7eb;padding:8px;text-align:left}
+    .meta{color:#6b7280;font-size:13px}
+    .deep{margin:28px 0;padding:14px 16px;background:#f3f4f6;border-radius:10px}
+    .deep a{color:#2563EB;text-decoration:none;font-weight:600}
+    article ul,article ol{padding-left:22px}
+  </style>
+</head>
+<body>
+  <nav class="breadcrumb"><a href="https://anhui.kaogong.art/">首页</a> / <a href="https://anhui.kaogong.art/seo-pages/index.html">静态教材索引</a> / 判断推理</nav>
+  <article>
+
+    <h1>第一章 图形推理：特征图条件反射、立体空间与黑白块八维排查</h1>
+    <p class="meta">判断推理 ｜ 安徽 Q71–105（35 题）｜国考 35 题 ｜ 目标用时 32 分钟 ｜ 目标正确率 85%+</p>
+    <p>图推实景特征图鉴 + 坐标三视图 + 定义算法负号矩阵 + 四词欧拉图 + 四阶力度天平</p>
+
+    <section>
+      <h2>导读与核心脉络</h2>
+      <p>图形推理绝不能靠“盯着图发呆等灵感”。高分考生的底层思维是：<strong>“先看元素组成定大类 <span class="math"> → </span> 再扫特征图触发细化考点 <span class="math"> → </span> 45 秒无果铁血止损”</strong>。</p>
+    </section>
+
+    <section>
+      <h2>1.1 底层四步识别决策树（按元素组成极速分流）</h2>
+      <div class="web-svg-card" data-svg-id="panduan_fig1_1" title="点击放大全屏查看图解"><div class="web-svg-head"><span>图解 1.1｜图形推理“看组成定大类”四步极速决策树</span><span class="svg-zoom-hint">点击放大 ↗</span></div><div class="web-svg-body"></div></div>
+<div class="table-scroll"><table><thead><tr><th class="left">元素组成特征</th><th class="left">第一反应大类</th><th class="left">核心子考点</th><th class="left">考场高阶进阶变体</th></tr></thead><tbody><tr><td class="left"><strong>元素完全相同</strong></td><td class="left">位置规律</td><td class="left">平移、旋转、翻转</td><td class="left">十六宫格/九宫格“内外圈分开走”、折返跑、穿墙循环；<strong>行列指令式复合平移</strong>（2027 执法 Q80）；多元素移动“相邻比较法”先锁死不变元素</td></tr><tr><td class="left"><strong>元素相似（有同有异）</strong></td><td class="left">样式规律</td><td class="left">遍历、加减同异、黑白运算</td><td class="left"><strong>位置+样式复合</strong>（先求异再顺/逆时针旋转 <span class="math">90°</span>，2027 副省 Q81）；黑白块数量不同时秒切黑白运算（注意运算顺序与对称性）</td></tr><tr><td class="left"><strong>元素凌乱不同</strong></td><td class="left">先属性，后数量<br>（属性极快，优先排！）</td><td class="left">属性：对称、曲直、开闭<br>数量：面、线/笔画、点、素、角</td><td class="left">属性与数量皆已高度细化（如对称轴与原图关系、最大面形状、连通块一笔画、曲直交点、框内交点等，见 1.3 节）</td></tr><tr><td class="left"><strong>折纸盒 / 立体视图</strong></td><td class="left">空间重构与立体</td><td class="left">六面体、三视图、截面图、立体拼合</td><td class="left">六面体“相对面 <span class="math"> → </span> 公共点/公共边 <span class="math"> → </span> 画边法”；<strong>三视图坐标投射锁灰块</strong>（2027 副省 Q87）；立体拼合“先数小块总数 <span class="math"> → </span> 锁凹凸唯一卡槽”</td></tr></tbody></table></div>
+    </section>
+
+    <section>
+      <h2>1.2 特征图 &lt;span class=&quot;math&quot;&gt; → &lt;/span&gt; 考点 1 秒条件反射速查表（配实景图鉴）</h2>
+      <div class="web-svg-card" data-svg-id="panduan_fig1_2" title="点击放大全屏查看图解"><div class="web-svg-head"><span>图解 1.2｜六大高频特征图“1 秒条件反射”实景图鉴（含 2027 新考法）</span><span class="svg-zoom-hint">点击放大 ↗</span></div><div class="web-svg-body"></div></div>
+对照速查表（共 10 项 · 点击收起/展开）<div class="table-scroll"><table><thead><tr><th class="left">看到的典型特征图</th><th class="left">1 秒条件反射考点</th><th class="left">排查顺序与注意细节</th></tr></thead><tbody><tr><td class="left"><strong>等腰三角形、箭头、五角星、S/Z/N 变形、太极、风车</strong></td><td class="left">对称性（轴对称 / 中心对称）</td><td class="left">① 对称类型 <span class="math"> → </span> ② 对称轴方向旋转 <span class="math"> → </span> ③ 轴数量 <span class="math"> → </span> ④ 轴与原图点线面关系</td></tr><tr><td class="left"><strong>“日”字、“田”字及其变形、五角星、圆相切/相交、多端点（出头线）</strong></td><td class="left">一笔画 / 多笔画</td><td class="left">奇点 = 引出奇数条线的点（端点必为奇点）；奇点数 0 或 2 为一笔画；笔画数 = 奇点数 ÷ 2（多部分独立图形分别算再相加）</td></tr><tr><td class="left"><strong>图形被分割、空白封闭区域明显、生活化粗线条/图标</strong></td><td class="left">面数量（封闭区域）</td><td class="left">总数无规律时立刻切细化：最大/最小面形状、相同面个数、三角形/四边形面数、外框与面数关系</td></tr><tr><td class="left"><strong>明显大圆/外框 + 内部线条穿插、圆与直线频繁相交/相切</strong></td><td class="left">交点细化 / 线细化</td><td class="left">优先数“曲直交点”、“切点数”（2027 副省 Q89）、“框内交点”、“框上交点”或“框内线条数”</td></tr><tr><td class="left"><strong>单一多边形、折线图、汉字笔画、大量横线/竖线/平行线</strong></td><td class="left">线数量（直/曲、横/竖、平行线）</td><td class="left">注意区分直线与曲线分开数；出现梯形、平行四边形、字母 N/Z/H 优先数平行线组数</td></tr><tr><td class="left"><strong>多个独立小图形、小元素散落（圆/三角/方块/字母）</strong></td><td class="left">素（种类、个数、部分数）</td><td class="left">种类与个数无规律时立刻看：① 相邻两图同增同减；② 同类元素是否具有旋转/翻转一致性（2027 副省 Q90）；③ 元素换算（<span class="math">2  ×  中 = 左 + 右</span>）</td></tr><tr><td class="left"><strong>小黑点、小白圈、小箭头、小三角形依附于主图</strong></td><td class="left">功能元素标记</td><td class="left">看它标记的是：最大/最小角、锐/直/钝角、最长/最短边、交点/曲直交点、最大/最小面、相交区域；<strong>同色小球连线交点</strong>（2027 副省 Q84）</td></tr><tr><td class="left"><strong>两个以上独立封闭图形挨在一起或重叠</strong></td><td class="left">图形间关系</td><td class="left">相离 / 相切 / 相交（重点细化：相交于点、相交于边[长短/曲直/包含]、相交面的形状或面积）</td></tr><tr><td class="left"><strong>电话、剪刀、房子、汉字、数字、英文字母</strong></td><td class="left">生活化 / 汉字专题</td><td class="left">固定五步排：① 面数 <span class="math"> → </span> ② 部分数 <span class="math"> → </span> ③ 属性（对称/开闭/曲直） <span class="math"> → </span> ④ 求同求异 <span class="math"> → </span> ⑤ 笔画/结构</td></tr><tr><td class="left"><strong>扇形、锯齿状、折线、三角形内部加线（改造直角）</strong></td><td class="left">角（重点看直角！）</td><td class="left">公考极少盲数总角数，看到电话亭/垂直折线/改造多边形，90% 只考“直角个数”</td></tr></tbody></table></div>
+    </section>
+
+    <section>
+      <h2>1.3 近年国省考“五大高阶细化杀招”深度拆解</h2>
+      <h4 class="sec-h4">杀招 1：对称性的四维深度细化</h4>
+<ol start="1">
+<li><strong>类型区分</strong>：轴对称 vs 中心对称 vs 既是轴又是中心（存在两条互相垂直对称轴的图形必为中心对称）。</li>
+<li><strong>方向与数量</strong>：对称轴每次顺/逆时针旋转 <span class="math">45°</span>；对称轴条数呈等差（1、2、3）或分组（1 条 vs 多条）。</li>
+<li><strong>对称轴与原图关系<span class="tag tag-rose">极高频！</span></strong>：对称轴是否穿过原图的交点、是否与原图某条线重合/垂直、对称轴穿过几个封闭面。</li>
+<li><strong>组合图形对称轴夹角</strong>：两个独立小图形拼在一起，分别画出各自的对称轴，看两条轴是平行、垂直还是呈 <span class="math">45°</span> 相交。</li>
+</ol>
+<h4 class="sec-h4">杀招 2：面数量的四维深度细化</h4>
+<ol start="1">
+<li><strong>最大面 / 最小面属性</strong>：最大面（或最小面）的形状是否为三角形/四边形、是否轴对称/中心对称、是否与整个图形的外轮廓相似！</li>
+<li><strong>相同面数量</strong>：图形中形状与大小完全相同的封闭面有几个（如每幅图都有 2 个完全一样的小三角形）。</li>
+<li><strong>特殊面计数</strong>：只数三角形面、或只数四边形面、或数“全直线面 vs 含曲线面”的个数。</li>
+<li><strong>面连接方式</strong>：多个封闭面之间是“点连接”还是“线连接”，线连接看公共边是长边还是短边。</li>
+</ol>
+<h4 class="sec-h4">杀招 3：黑白块 / 黑白球“八维排查清单”（按耗时从快到慢）</h4>
+<div class="callout mint"><p><strong>考场见到黑白块 / 黑白球，10 秒内按此顺序逐项扫描，绝不遗漏：</strong></p><div class="callout-li">• <strong>第 1 步（看对称）</strong>：黑块整体或白块整体是否轴对称 / 中心对称？对称轴是否旋转？（2027 副省 Q82：黑块 Z 字变形考对称）</div><div class="callout-li">• <strong>第 2 步（看部分数）</strong>：黑块（或白块）连成几块？黑球常考“点相连”还是“边相连”成一部分。</div><div class="callout-li">• <strong>第 3 步（看平移）</strong>：黑块总数完全相同（或仅差 1 个重合）<span class="math"> → </span> 立刻看按行/列/内外圈平移；注意 <strong>行列指令式连续操作</strong>（2027 执法 Q80，仅 20.6%：严格按“先某列下移、再某行右移”逐次推演）。</div><div class="callout-li">• <strong>第 4 步（看运算）</strong>：黑块数量不同且是九宫格/两组图 <span class="math"> → </span> 秒切黑白运算（如黑+白=黑，注意从选项不同位置反推）。</div><div class="callout-li">• <strong>第 5 步（看面积/位置）</strong>：阴影面积占总面积的几分之几（1/2、1/4）；或看黑块贴在边框的边数/角数。</div><div class="callout-li">• <strong>第 6 步（看同色连线与交点）</strong>：黑球/白球各 3 个且排成直线或散点时，<strong>分别连线看线条的平行/垂直关系或连线交点位置</strong>（2027 副省 Q84，全站仅 45.7%！）。</div><div class="callout-li">• <strong>第 7 步（看隔断连通一笔画）</strong>：格子被黑粗线条隔开、或者黑/白块首尾相连成路径时，把相连小方块连成折线，<strong>数折线的笔画数（一笔画）或拐点数</strong>（2027 副省 Q83，全站仅 33.0%！）。</div><div class="callout-li">• <strong>第 8 步（看相邻每行/每列差值）</strong>：每行黑块数量成等差或相邻两图黑块变色位置规律。</div></div>
+<h4 class="sec-h4">杀招 4：笔画数与交点的隐蔽伪装</h4>
+<ul>
+<li><strong>多部分图形的笔画误区</strong>：若一幅图由两个互不相连的图形组成（如一个圆 + 一条线段），它们分别是一笔画，整幅图合计是 2 笔画，切忌只数奇点数为 2 就误判成一笔画！必须逐个连通部分分别算笔画再求和。</li>
+<li><strong>外框 + 内部线条的交点套路</strong>：当每幅图都有一个规整外框（大圆或正方形）时，总交点往往没规律，立刻拆分：框内交点（不含框上）、框上交点、以及曲直交点。</li>
+</ul>
+<h4 class="sec-h4">杀招 5：功能元素标定全场景表与元素换算秒杀公式</h4>
+<p>当每幅图都固定附着 1~2 个明显突兀的小黑点、小白圈、小箭头或小三角时，不要把它当成“素数量”，立刻按下列 <strong>功能元素标定五维表</strong> 排查：</p>
+<div class="table-scroll"><table><thead><tr><th class="left">功能元素类型</th><th class="left">高频标定对象</th><th class="left">二级对比（双标记元素必查！）</th></tr></thead><tbody><tr><td class="left"><strong>小黑点 / 小白圈</strong></td><td class="left">标角（最大/最小/锐/直/钝）、标边（最长/最短/直/曲）、标交点（直直/曲直/切点）、标面（最大/最小面、相交区域）</td><td class="left">① <strong>两点连线与原图关系</strong>（平行/垂直原图对称轴或最长边）；② 两点同区域 vs 异区域；③ 两点距离或隔了几条线</td></tr><tr><td class="left"><strong>小箭头</strong></td><td class="left">指示方向（顺/逆时针旋转、指向开口/封闭/曲直面）</td><td class="left">双箭头关系：同向平行 / 反向平行 / 垂直 / 锐角相交 / 指向彼此</td></tr><tr><td class="left"><strong>小三角 / 小方块</strong></td><td class="left">贴靠边数、顶角朝向、与主图重合边的长短</td><td class="left">区分在图形内部、外部还是线上（跨界位置分组）</td></tr></tbody></table></div>
+<p><strong>元素换算唯一秒杀公式（专治只有 2 种小图形且种类/个数无规律）</strong>：</p>
+<ol start="1">
+<li>选相邻三幅图列等差恒等式：<div class="math-block"><span class="math">2  ×  图2 = 图1 + 图3</span></div>（九宫格同理：每行 <span class="math">2  ×  中 = 左 + 右</span>）。</li>
+<li>若遇到<strong>常量规律</strong>（全部换算后总数相等），改用：<div class="math-block"><span class="math">图1 = 图2</span></div> 直接解比值！</li>
+<li>若出现“<span class="math">○</span> 与 <span class="math">△</span> 换算后为分数或负值”，立刻换另一组三连图（如图2、图3、图4）复核；如果依然非正整数，说明不是线性换算，马上切“<strong>乘积/差值</strong>”（如 <span class="math">○ 数 - △ 数 = 常数</span> 或等差）。</li>
+<li><strong>考场验证铁律</strong>：解出 <span class="math">1 个 ○ = k 个 △</span> 后，必须回代所有 4~5 幅图验证数列单调连续（如 4、5、6、7、8），切忌只算前 3 幅图就选！</li>
+</ol>
+    </section>
+
+    <section>
+      <h2>1.4 空间重构（六面体、截面、三视图、拼合）终极套路（2027 占 40%）</h2>
+      <div class="web-svg-card" data-svg-id="panduan_fig1_3" title="点击放大全屏查看图解"><div class="web-svg-head"><span>图解 1.3｜空间重构三大必考图解（六面体画边法 · 几何截面 · 三视图坐标锁定）</span><span class="svg-zoom-hint">点击放大 ↗</span></div><div class="web-svg-body"></div></div>
+<div class="table-scroll"><table><thead><tr><th class="left">空间题型</th><th class="left">核心破题方法</th><th class="left">考场防错铁律</th></tr></thead><tbody><tr><td class="left"><strong>六面体折纸盒</strong></td><td class="left"><strong>四板斧</strong>：① <strong>相对面排除</strong>（同行/列隔一、“Z”字两端，展开图中成对，立体图中必且只能见其一）；② <strong>公共边法</strong>（垂直边折叠后必为公共边，线条触点必对应）；③ <strong>公共点法</strong>（三面共点，核对引出线条数与颜色）；④ <strong>画边法</strong>（找唯一特征点顺时针标 1-2-3-4 边，核对每条边所挨的面）。</td><td class="left">画边法与公共点法互为保险！注意：只能在同一行/列移面（隔 4 个回到原位），或以 <span class="math">90°</span> 夹角旋转移面，旋转时面内图案必须跟着一起转 <span class="math">90°</span>！</td></tr><tr><td class="left"><strong>立体截面图</strong></td><td class="left">常见几何体截面规律：<br>• <strong>正方体</strong>：可切出三角(仅锐角)、矩形、梯形、五/六边形；绝切不出直角/钝角三角形、七边形。<br>• <strong>圆柱</strong>：圆、椭圆、矩形（斜切不到底为椭圆，斜切到底为“拱门形”）。<br>• <strong>圆锥</strong>：圆、椭圆、等腰三角形、抛物线拱形。</td><td class="left"><strong>铁律</strong>：“一刀切到底，刀面必平整”！截面轮廓上的每一条边，都必须对应原立体图形上的一个面；因此六面体最多切出六边形，三棱锥最多切出四边形。</td></tr><tr><td class="left"><strong>三视图</strong></td><td class="left">主视图（正前看）、俯视图（正上看）、左视图（正左看）。<strong><span class="tag tag-amber">坐标锁定法</span></strong>：遇到黑白/灰染色正方体三视图（2027 副省 Q87/Q88），建立 <code>(列, 层, 排)</code> 坐标，把主视图与左视图的灰色块交集直接锁定到俯视图具体格子！</td><td class="left"><strong>三原则</strong>：① 看得见的轮廓画实线，被遮挡的内部交线在公考中通常不画虚线（特殊标注除外）；② 弧面投影是直线，绝不会画成波浪线；③ 尖顶/错层投影对齐高度。</td></tr><tr><td class="left"><strong>立体拼合</strong></td><td class="left">① 先数总小正方体个数（迅速排除 1~2 个选项）；② 优先拼最大块/最怪异块；③ 找凹凸卡槽（凸出多少必须有对应凹槽接住）；④ 复杂题用“分层俯视标数法”。</td><td class="left">注意题干是否允许“旋转或翻转”！若写“可任意旋转”，空间 3D 旋转不改变手性（左手转不出右手），切勿误当平面翻转。</td></tr></tbody></table></div>
+    </section>
+
+    <section>
+      <h2>1.5 六面体“公共点法 + 画边法”完整实操与黑白块八维速查</h2>
+      <div class="web-svg-card" data-svg-id="panduan_fig1_4" title="点击放大全屏查看图解"><div class="web-svg-head"><span>图解 1.4｜六面体“公共点法 / 画边法”实操与黑白块八维排查速查图（重点专题）</span><span class="svg-zoom-hint">点击放大 ↗</span></div><div class="web-svg-body"></div></div>
+<h4 class="sec-h4">（1）公共点法实操四步（专治无明显相对面、图案方向相近的六面体难题）</h4>
+<ol start="1">
+<li><strong>定三面</strong>：在选项立体图中锁定可见的三个相邻面（如前、右、顶），圈出它们唯一的交汇顶点 <strong>P</strong>。</li>
+<li><strong>展开找点</strong>：在展开图中把这三个面聚合到同一个顶点 <strong>P</strong>（若三面未连成 L 形，先用“同行/列移 4 格”或“垂直边直角旋转 <span class="math">90°</span>”把远面搬过来；<strong>展开图垂直边夹角必对应同一个公共点</strong>）。</li>
+<li><strong>数线特征</strong>：在顶点 <strong>P</strong> 处核对三件事——① <strong>从 P 点引出的特征线条总条数</strong>（0、1、2、3 条）；② <strong>每条线的颜色/实虚/粗细</strong>；③ <strong>小黑角/阴影块是否紧贴 P 点</strong>。</li>
+<li><strong>一秒排除</strong>：选项与展开图只要在 P 点多出 1 条线、少 1 条线、或阴影角脱离 P 点，直接淘汰！（特别提示：展开图中相邻的 2 个 L 形直角边，折叠后一定贴合为同一条公共边，公共边两端的顶点即公共点。）</li>
+</ol>
+<h4 class="sec-h4">（2）画边法实操四步（六面体万能终极判官）</h4>
+<ol start="1">
+<li><strong>选唯一起点</strong>：找选项与展开图中<strong>图案不中心对称、方向唯一</strong>的面（如斜线面、箭头面、缺口面），锁定该面上唯一可识别的特征点（如箭头尖角、斜线与边框交点）。</li>
+<li><strong>同向画 4 边</strong>：以该特征点为起点，在展开图与选项中<strong>统一按顺时针</strong>（或统一逆时针，严禁一边顺一边逆！）依次沿该面四条边画标号 <code>1 → 2 → 3 → 4</code>。</li>
+<li><strong>核对所邻面与触点</strong>：逐边对比展开图和选项——边 <code>1</code> 挨着的是哪个面？边 <code>2</code> 挨着的是哪个面？且公共边上有没有线条垂直/斜交触碰？</li>
+<li><strong>移面不丢方向</strong>：展开图中若边 <code>2</code> 外面是空的，可利用“同行/列隔 4 格”平移面，或绕公共点旋转 <span class="math">90°</span>（顺转 <span class="math">90°</span> 时，面内箭头/斜线必须同步顺转 <span class="math">90°</span>！）。<strong>速记口诀</strong>：<strong>“一点出发顺时针，一二三四对邻面；直角旋转图案转，方向不同直接毙。”</strong></li>
+</ol>
+<h4 class="sec-h4">（3）展开图四大结构（1-4-1 / 1-3-2 / 2-2-2 / 3-3）公共边速找口诀</h4>
+<ul>
+<li><strong>1-4-1 型（最常见）</strong>：中间 4 连行最左面与最右面可直接卷合；上下单面可沿 4 连行任意滑动贴合（注意滑一格图案转 <span class="math">90°</span>）。</li>
+<li><strong>1-3-2 型</strong>：3 连行两端与 2 连行成阶梯，拐角处垂直边直接重合；“日”字两端看公共点。</li>
+<li><strong>2-2-2 / 3-3 型（楼梯状）</strong>：没有 4 连行时必用<strong>公共点法</strong> + <strong>直角边重合</strong>！记住“<strong>楼梯每级两个直角凹槽，紧贴的垂直边折叠必相接</strong>”。</li>
+</ul>
+    </section>
+
+    <section>
+      <h2>1.6 图形推理高危避坑库（坑 1 – 坑 11）</h2>
+      <div class="table-scroll"><table><thead><tr><th class="center">编号</th><th class="left">高危陷阱与设坑伪装</th><th class="left">考场一秒破坑铁律</th></tr></thead><tbody><tr><td class="center"><span class="pit-pill pit-v1">坑 1</span></td><td class="left"><strong><span class="tag tag-rose">红线高危</span></strong> 只数奇点忘记看“部分数”：两个独立图形各 2 个奇点，总奇点 4 却误判为一笔画</td><td class="left">先数连通部分数，逐部分分别算笔画再求和；总奇点数必须是每部分独立统计后再 ÷ 2</td></tr><tr><td class="center"><span class="pit-pill pit-v1">坑 2</span></td><td class="left"><strong><span class="tag tag-teal">精度提醒</span></strong> 封闭面内嵌套小图形漏算外环面，或把黑块/阴影当成空白封闭面</td><td class="left">只数“纯白色独立封闭区域”；套娃结构内圆算 1 个面、外环也算 1 个面，黑实心区域不算面</td></tr><tr><td class="center"><span class="pit-pill pit-v1">坑 3</span></td><td class="left"><strong><span class="tag tag-amber">高频偷换</span></strong> 黑块总数完全相同却硬算平移不动，卡死超过 40 秒</td><td class="left">平移无果 5 秒内立刻切<strong>黑白块八维清单</strong>：整体对称轴旋转 → 部分数 → 同色连线交点 → 隔断一笔画</td></tr><tr><td class="center"><span class="pit-pill pit-v1">坑 4</span></td><td class="left"><strong><span class="tag tag-amber">高频偷换</span></strong> 黑白运算默认满足交换律，把 <code>黑+白</code> 与 <code>白+黑</code> 当成相同结果</td><td class="left">严格按 <code>图1 + 图2 → 图3</code> 位置顺序验证四个公式（<code>黑+黑</code>、<code>黑+白</code>、<code>白+黑</code>、<code>白+白</code>），从选项差异格反推</td></tr><tr><td class="center"><span class="pit-pill pit-v1">坑 5</span></td><td class="left"><strong><span class="tag tag-rose">红线高危</span></strong> 六面体把“L 形隔一”或跨行斜对当成相对面误杀正确选项</td><td class="left">相对面只认两条铁律：<strong>同行/列隔一</strong> 与 <strong>Z 字形两端</strong>，其他位置绝非相对面</td></tr><tr><td class="center"><span class="pit-pill pit-v1">坑 6</span></td><td class="left"><strong><span class="tag tag-amber">高频偷换</span></strong> 六面体画边法展开图顺时针标号、选项逆时针标号，或直角移面忘记同步旋转图案</td><td class="left">两边强制<strong>同一起点、同向顺时针</strong>；面绕公共点转 <span class="math">90°</span>，面内线条/箭头必须同步转 <span class="math">90°</span></td></tr><tr><td class="center"><span class="pit-pill pit-v1">坑 7</span></td><td class="left"><strong><span class="tag tag-rose">红线高危</span></strong> 立体拼合把“镜像手性翻转”当成 3D 旋转强行拼入（如 2027 四川 Q60）</td><td class="left">题干写“仅旋转/不经翻转”时，三维旋转绝不改变左右手性；遇到 L 形拐弯块先标底面朝向检验</td></tr><tr><td class="center"><span class="pit-pill pit-v1">坑 8</span></td><td class="left"><strong><span class="tag tag-rose">红线高危</span></strong> 截面图把“直角三角形 / 钝角三角形 / 七边形”选为正方体截面</td><td class="left">牢记正方体铁律：<strong>一刀切出三角形只能是锐角三角形</strong>，边数上限等于立体面数（最多六边形）</td></tr><tr><td class="center"><span class="pit-pill pit-v1">坑 9</span></td><td class="left"><strong><span class="tag tag-teal">精度提醒</span></strong> 三视图把弧面投影画成波浪线，或把被完全遮挡的内部边误判必画虚线</td><td class="left">圆柱/圆锥侧面正视投影是直线轮廓；公考无特殊标注时，被遮挡内部交线通常不画虚线</td></tr><tr><td class="center"><span class="pit-pill pit-v1">坑 10</span></td><td class="left"><strong><span class="tag tag-teal">精度提醒</span></strong> 元素换算只验证前三幅图就秒选，忽略后图数列断裂或误把差值当换算</td><td class="left">解出 <span class="math">2  ×  图2 = 图1 + 图3</span> 后必须回代<strong>全部题干图形</strong>验证单调等差</td></tr><tr><td class="center"><span class="pit-pill pit-v1">坑 11</span></td><td class="left"><strong><span class="tag tag-rose">红线高危</span></strong> 图推单题死磕超 45 秒耗干心态，挤占后面资料分析必得分时间</td><td class="left">严格执行 <strong>45 秒熔断机制</strong>：扫完特征图无规律立刻标直觉答案打星跳过，最后有余力再回看</td></tr></tbody></table></div>
+    </section>
+
+    <section>
+      <h2>1.7 本章母题自检与干扰项反推</h2>
+      <ul>
+<li><strong>母题 1 — 黑粗线隔断连通一笔画<span class="tag tag-blue">2027 前沿预警 / 皖考迁移参考</span>（副省 Q83，全站 33.0%）</strong></li>
+<li><strong>题干特征</strong>：宫格内被粗黑线隔出若干白色连通路径，平移、对称、面积全部无规律。</li>
+<li><strong>破题秒杀</strong>：启动黑白块八维排查第 7 步——把每格连通白块中心连成折线，发现奇点数呈现“0 或 2”（全部一笔画），直接锁选项中能一笔走完的连通路径。</li>
+<li><strong>干扰项反推</strong>：命题人把“总格数相同”但含 <strong>T 形三岔口（4 个奇点 = 2 笔画）</strong> 的选项做成高仿干扰项，专杀只数面积不查奇点的考生。</li>
+<li><strong>母题 2 — 六面体公共点 + 画边法综合（国考高频立体母题）</strong></li>
+<li><strong>题干特征</strong>：展开图含 2 个外观极像的斜线面与 1 个箭头面，无法仅靠相对面排完 3 个选项。</li>
+<li><strong>破题秒杀</strong>：① 先用相对面排 1 项；② 剩下 3 项对准“斜线面+箭头面+第三面”的<strong>唯一公共点 P</strong> 数引出线数，再排 1~2 项；③ 剩余 2 项从箭头尖端顺时针画边 <code>1-2-3-4</code>，核对边 2 紧邻哪条斜线端。</li>
+<li><strong>干扰项反推</strong>：干扰项最爱做<strong>“镜像面翻转”</strong>（箭头方向对但斜线两端贴反）和<strong>“公共点多 1 条线”</strong>，肉眼凭感觉转脑子 80% 翻车。</li>
+<li><strong>母题 3 — 双元素换算与常量检验（经典素换算母题）</strong></li>
+<li><strong>题干特征</strong>：图 1~5 均只含 ○ 和 △，个数波动不增不减、种类均为 2。</li>
+<li><strong>破题秒杀</strong>：前三幅图列 <span class="math">2  ×  图2 = 图1 + 图3</span>，解出 <span class="math">1 ○ = 2 △</span>，回代验证总量呈 <code>5, 6, 7, 8, 9</code> 严格递增，答案选换算后等于 <code>10</code> 的选项。</li>
+<li><strong>干扰项反推</strong>：干扰项专门设置“<strong>总个数相同但换算值不对</strong>”和“<strong>差值为常数 1</strong>”的伪等差选项，没回代全部题干必掉坑。</li>
+</ul>
+    </section>
+
+  </article>
+  <div class="deep">
+    <a href="https://anhui.kaogong.art/#lectures?mod=panduan&amp;ch=1">前往交互版精读 / 练习此内容 →</a>
+  </div>
+</body>
+</html>
